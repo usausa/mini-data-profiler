@@ -59,11 +59,9 @@ internal sealed class ProfileDbDataSourceBatch : DbBatch
         base.Dispose();
     }
 
-    public override async ValueTask DisposeAsync()
-    {
-        await batch.DisposeAsync().ConfigureAwait(false);
-        await base.DisposeAsync().ConfigureAwait(false);
-    }
+#pragma warning disable CA2215
+    public override ValueTask DisposeAsync() => batch.DisposeAsync();
+#pragma warning restore CA2215
 
     // Execute
 

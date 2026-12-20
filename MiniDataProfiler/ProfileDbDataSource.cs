@@ -37,6 +37,12 @@ public sealed class ProfileDbDataSource : DbDataSource
         base.Dispose(disposing);
     }
 
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        await dataSource.DisposeAsync().ConfigureAwait(false);
+        await base.DisposeAsyncCore().ConfigureAwait(false);
+    }
+
     protected override DbConnection CreateDbConnection()
     {
         var con = dataSource.CreateConnection();

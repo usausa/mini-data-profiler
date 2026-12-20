@@ -51,12 +51,13 @@ internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGener
         base.Dispose(disposing);
     }
 
+#pragma warning disable CA2215
     public override async ValueTask DisposeAsync()
     {
         await reader.DisposeAsync().ConfigureAwait(false);
         Finish();
-        await base.DisposeAsync().ConfigureAwait(false);
     }
+#pragma warning restore CA2215
 
     // Read
 
