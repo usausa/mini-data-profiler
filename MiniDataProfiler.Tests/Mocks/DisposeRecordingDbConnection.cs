@@ -7,6 +7,8 @@ internal sealed class DisposeRecordingDbConnection : DbConnection
 {
     private readonly List<string> calls;
 
+    private int depth;
+
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public override string ConnectionString { get; set; } = string.Empty;
 
@@ -25,6 +27,30 @@ internal sealed class DisposeRecordingDbConnection : DbConnection
         this.calls = calls;
     }
 
+    private void Record(string name)
+    {
+        if (depth == 0)
+        {
+            calls.Add(name);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Record("Connection.Dispose");
+        depth++;
+        base.Dispose(disposing);
+        depth--;
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        Record("Connection.DisposeAsync");
+        depth++;
+        await base.DisposeAsync().ConfigureAwait(false);
+        depth--;
+    }
+
     public override void Open()
     {
     }
@@ -38,9 +64,9 @@ internal sealed class DisposeRecordingDbConnection : DbConnection
     }
 
     protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
-        throw new NotSupportedException();
+        new DisposeRecordingDbTransaction(calls);
 
-    protected override DbCommand CreateDbCommand() => throw new NotSupportedException();
+    protected override DbCommand CreateDbCommand() => new DisposeRecordingDbCommand(calls);
 
     protected override DbBatch CreateDbBatch() => new DisposeRecordingDbBatch(calls);
 }

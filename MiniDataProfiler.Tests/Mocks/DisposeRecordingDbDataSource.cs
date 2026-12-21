@@ -27,5 +27,7 @@ internal sealed class DisposeRecordingDbDataSource : DbDataSource
 
     protected override DbConnection CreateDbConnection() => new DisposeRecordingDbConnection(calls);
 
+    protected override DbCommand CreateDbCommand(string? commandText = null) => new DisposeRecordingDbCommand(calls);
+
     protected override DbBatch CreateDbBatch() => new DisposeRecordingDbBatch(calls);
 }

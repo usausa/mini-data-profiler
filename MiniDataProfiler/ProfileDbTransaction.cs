@@ -31,6 +31,10 @@ public sealed class ProfileDbTransaction : DbTransaction
         base.Dispose(disposing);
     }
 
+#pragma warning disable CA2215
+    public override ValueTask DisposeAsync() => tx.DisposeAsync();
+#pragma warning restore CA2215
+
     protected override DbConnection DbConnection => con;
 
     public override IsolationLevel IsolationLevel => tx.IsolationLevel;

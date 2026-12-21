@@ -94,6 +94,15 @@ internal sealed class ProfileDbCommand : DbCommand
         base.Dispose(disposing);
     }
 
+#pragma warning disable CA2215
+    public override async ValueTask DisposeAsync()
+    {
+        await cmd.DisposeAsync().ConfigureAwait(false);
+        base.Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+#pragma warning restore CA2215
+
     // Execute
 
     public override int ExecuteNonQuery()

@@ -20,6 +20,74 @@ public sealed class DisposeTests
         return new ProfileDbConnection(listener, inner, new ProfilerOption { WrapDataReader = wrapReader });
     }
 
+    [Fact]
+    public void ConnectionDisposeDisposesInnerConnectionOnce()
+    {
+        var calls = new List<string>();
+
+        using (var con = CreateConnection(new RecordingListener(), calls))
+        {
+            con.Disposed += (_, _) => calls.Add("Disposed");
+        }
+
+        Assert.Equal(["Connection.Dispose", "Disposed"], calls);
+    }
+
+    [Fact]
+    public async Task ConnectionDisposeAsyncDisposesInnerConnectionOnce()
+    {
+        var calls = new List<string>();
+
+        await using (var con = CreateConnection(new RecordingListener(), calls))
+        {
+            con.Disposed += (_, _) => calls.Add("Disposed");
+        }
+
+        Assert.Equal(["Connection.DisposeAsync", "Disposed"], calls);
+    }
+
+    [Fact]
+    public async Task CommandDisposeAsyncDisposesInnerCommandOnce()
+    {
+        var calls = new List<string>();
+        await using var con = CreateConnection(new RecordingListener(), calls);
+
+        await using (var cmd = con.CreateCommand())
+        {
+            cmd.Disposed += (_, _) => calls.Add("Disposed");
+        }
+
+        Assert.Equal(["Command.DisposeAsync", "Disposed"], calls);
+    }
+
+    [Fact]
+    public async Task DataSourceCommandDisposeAsyncDisposesInnerCommandOnce()
+    {
+        var calls = new List<string>();
+        await using var ds = CreateDataSource(new RecordingListener(), calls);
+
+        await using (var cmd = ds.CreateCommand())
+        {
+            cmd.Disposed += (_, _) => calls.Add("Disposed");
+        }
+
+        Assert.Equal(["Command.DisposeAsync", "Disposed"], calls);
+    }
+
+    [Fact]
+    public async Task TransactionDisposeAsyncDisposesInnerTransactionOnce()
+    {
+        var calls = new List<string>();
+        await using var con = CreateConnection(new RecordingListener(), calls);
+
+        await using (await con.BeginTransactionAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
+        {
+            Assert.Empty(calls);
+        }
+
+        Assert.Equal(["Transaction.DisposeAsync"], calls);
+    }
+
     //--------------------------------------------------------------------------------
     // DataSource
     //--------------------------------------------------------------------------------

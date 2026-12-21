@@ -61,6 +61,16 @@ public sealed class ProfileDbConnection : DbConnection
         base.Dispose(disposing);
     }
 
+#pragma warning disable CA2215
+    public override async ValueTask DisposeAsync()
+    {
+        con.StateChange -= OnStateChange;
+        await con.DisposeAsync().ConfigureAwait(false);
+        base.Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+#pragma warning restore CA2215
+
     private void OnStateChange(object sender, StateChangeEventArgs e)
     {
         OnStateChange(e);
