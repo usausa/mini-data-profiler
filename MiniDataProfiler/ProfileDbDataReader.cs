@@ -6,7 +6,7 @@ using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 
-internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGenerator, IProfilerReaderState
+internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGenerator
 {
     private readonly DbDataReader reader;
 
@@ -15,8 +15,6 @@ internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGener
     private int recordsRead;
 
     private bool finished;
-
-    public object? ListenerState { get; set; }
 
     protected ProfileDbDataReader(DbDataReader reader, long start)
     {
@@ -194,18 +192,21 @@ internal sealed class ProfileCommandDbDataReader : ProfileDbDataReader
 
     private readonly EventType eventType;
 
-    public ProfileCommandDbDataReader(IProfileListener listener, DbCommand command, DbDataReader reader, EventType eventType, long start)
+    private readonly object? state;
+
+    public ProfileCommandDbDataReader(IProfileListener listener, DbCommand command, DbDataReader reader, EventType eventType, long start, object? state)
         : base(reader, start)
     {
         this.listener = listener;
         this.command = command;
         this.eventType = eventType;
+        this.state = state;
     }
 
     protected override void OnFinished(int recordsRead, TimeSpan duration)
     {
-        var context = new ProfilerReaderFinishedContext(eventType, command, this, recordsRead, duration);
-        listener.ReaderFinished(in context);
+        var context = new ProfilerReaderFinishedContext(eventType, command, recordsRead, duration);
+        listener.ReaderFinished(in context, state);
     }
 }
 
@@ -217,17 +218,20 @@ internal sealed class ProfileBatchDbDataReader : ProfileDbDataReader
 
     private readonly EventType eventType;
 
-    public ProfileBatchDbDataReader(IProfileListener listener, DbBatch batch, DbDataReader reader, EventType eventType, long start)
+    private readonly object? state;
+
+    public ProfileBatchDbDataReader(IProfileListener listener, DbBatch batch, DbDataReader reader, EventType eventType, long start, object? state)
         : base(reader, start)
     {
         this.listener = listener;
         this.batch = batch;
         this.eventType = eventType;
+        this.state = state;
     }
 
     protected override void OnFinished(int recordsRead, TimeSpan duration)
     {
-        var context = new BatchProfilerReaderFinishedContext(eventType, batch, this, recordsRead, duration);
-        listener.BatchReaderFinished(in context);
+        var context = new BatchProfilerReaderFinishedContext(eventType, batch, recordsRead, duration);
+        listener.BatchReaderFinished(in context, state);
     }
 }

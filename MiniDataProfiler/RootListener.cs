@@ -18,26 +18,27 @@ internal sealed class RootListener : IProfileListener
     private void ReportError(string method, Exception ex) =>
         Trace.TraceError("Profile listener error. type=[{0}], method=[{1}], exception=[{2}]", listener.GetType().Name, method, ex);
 
-    public void NonQueryExecuting(in ProfilerExecutingContext context)
+    public object? NonQueryExecuting(in ProfilerExecutingContext context)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.NonQueryExecuting(in context);
+            return listener.NonQueryExecuting(in context);
         }
         catch (Exception ex)
         {
             ReportError(nameof(NonQueryExecuting), ex);
+            return null;
         }
 #pragma warning restore CA1031
     }
 
-    public void NonQueryExecuted(in ProfilerExecutedContext<int> context)
+    public void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.NonQueryExecuted(in context);
+            listener.NonQueryExecuted(in context, state);
         }
         catch (Exception ex)
         {
@@ -46,26 +47,27 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void ScalarExecuting(in ProfilerExecutingContext context)
+    public object? ScalarExecuting(in ProfilerExecutingContext context)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.ScalarExecuting(in context);
+            return listener.ScalarExecuting(in context);
         }
         catch (Exception ex)
         {
             ReportError(nameof(ScalarExecuting), ex);
+            return null;
         }
 #pragma warning restore CA1031
     }
 
-    public void ScalarExecuted(in ProfilerExecutedContext<object?> context)
+    public void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.ScalarExecuted(in context);
+            listener.ScalarExecuted(in context, state);
         }
         catch (Exception ex)
         {
@@ -74,26 +76,27 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void ReaderExecuting(in ProfilerExecutingContext context)
+    public object? ReaderExecuting(in ProfilerExecutingContext context)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.ReaderExecuting(in context);
+            return listener.ReaderExecuting(in context);
         }
         catch (Exception ex)
         {
             ReportError(nameof(ReaderExecuting), ex);
+            return null;
         }
 #pragma warning restore CA1031
     }
 
-    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context)
+    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.ReaderExecuted(in context);
+            listener.ReaderExecuted(in context, state);
         }
         catch (Exception ex)
         {
@@ -102,12 +105,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void CommandFailed(in ProfilerFailedContext context)
+    public void CommandFailed(in ProfilerFailedContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.CommandFailed(in context);
+            listener.CommandFailed(in context, state);
         }
         catch (Exception ex)
         {
@@ -116,12 +119,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void CommandFinally(in ProfilerFinallyContext context)
+    public void CommandFinally(in ProfilerFinallyContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.CommandFinally(in context);
+            listener.CommandFinally(in context, state);
         }
         catch (Exception ex)
         {
@@ -130,12 +133,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void ReaderFinished(in ProfilerReaderFinishedContext context)
+    public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.ReaderFinished(in context);
+            listener.ReaderFinished(in context, state);
         }
         catch (Exception ex)
         {
@@ -144,26 +147,27 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
+    public object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchNonQueryExecuting(in context);
+            return listener.BatchNonQueryExecuting(in context);
         }
         catch (Exception ex)
         {
             ReportError(nameof(BatchNonQueryExecuting), ex);
+            return null;
         }
 #pragma warning restore CA1031
     }
 
-    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context)
+    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchNonQueryExecuted(in context);
+            listener.BatchNonQueryExecuted(in context, state);
         }
         catch (Exception ex)
         {
@@ -172,26 +176,27 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void BatchReaderExecuting(in BatchProfilerExecutingContext context)
+    public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchReaderExecuting(in context);
+            return listener.BatchReaderExecuting(in context);
         }
         catch (Exception ex)
         {
             ReportError(nameof(BatchReaderExecuting), ex);
+            return null;
         }
 #pragma warning restore CA1031
     }
 
-    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context)
+    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchReaderExecuted(in context);
+            listener.BatchReaderExecuted(in context, state);
         }
         catch (Exception ex)
         {
@@ -200,12 +205,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void BatchFailed(in BatchProfilerFailedContext context)
+    public void BatchFailed(in BatchProfilerFailedContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchFailed(in context);
+            listener.BatchFailed(in context, state);
         }
         catch (Exception ex)
         {
@@ -214,12 +219,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void BatchFinally(in BatchProfilerFinallyContext context)
+    public void BatchFinally(in BatchProfilerFinallyContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchFinally(in context);
+            listener.BatchFinally(in context, state);
         }
         catch (Exception ex)
         {
@@ -228,12 +233,12 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
-    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context)
+    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state)
     {
 #pragma warning disable CA1031
         try
         {
-            listener.BatchReaderFinished(in context);
+            listener.BatchReaderFinished(in context, state);
         }
         catch (Exception ex)
         {

@@ -16,57 +16,59 @@ internal sealed class RecordingListener : IProfileListener
         LastRecordsRead = 0;
     }
 
-    public void BatchNonQueryExecuting(in BatchProfilerExecutingContext context) => Events.Add(nameof(BatchNonQueryExecuting));
+    public object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
+    {
+        Events.Add(nameof(BatchNonQueryExecuting));
+        return null;
+    }
 
-    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context) => Events.Add(nameof(BatchNonQueryExecuted));
+    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state) => Events.Add(nameof(BatchNonQueryExecuted));
 
-    public void BatchReaderExecuting(in BatchProfilerExecutingContext context) => Events.Add(nameof(BatchReaderExecuting));
+    public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
+    {
+        Events.Add(nameof(BatchReaderExecuting));
+        return null;
+    }
 
-    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context) => Events.Add(nameof(BatchReaderExecuted));
+    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state) => Events.Add(nameof(BatchReaderExecuted));
 
-    public void BatchFailed(in BatchProfilerFailedContext context) => Events.Add(nameof(BatchFailed));
+    public void BatchFailed(in BatchProfilerFailedContext context, object? state) => Events.Add(nameof(BatchFailed));
 
-    public void BatchFinally(in BatchProfilerFinallyContext context) => Events.Add(nameof(BatchFinally));
+    public void BatchFinally(in BatchProfilerFinallyContext context, object? state) => Events.Add(nameof(BatchFinally));
 
-    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context)
+    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state)
     {
         LastRecordsRead = context.RecordsRead;
         Events.Add(nameof(BatchReaderFinished));
     }
 
-    public void NonQueryExecuting(in ProfilerExecutingContext context)
+    public object? NonQueryExecuting(in ProfilerExecutingContext context) => null;
+
+    public void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state)
     {
     }
 
-    public void NonQueryExecuted(in ProfilerExecutedContext<int> context)
+    public object? ScalarExecuting(in ProfilerExecutingContext context) => null;
+
+    public void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state)
     {
     }
 
-    public void ScalarExecuting(in ProfilerExecutingContext context)
+    public object? ReaderExecuting(in ProfilerExecutingContext context) => null;
+
+    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state)
     {
     }
 
-    public void ScalarExecuted(in ProfilerExecutedContext<object?> context)
+    public void CommandFailed(in ProfilerFailedContext context, object? state)
     {
     }
 
-    public void ReaderExecuting(in ProfilerExecutingContext context)
+    public void CommandFinally(in ProfilerFinallyContext context, object? state)
     {
     }
 
-    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context)
-    {
-    }
-
-    public void CommandFailed(in ProfilerFailedContext context)
-    {
-    }
-
-    public void CommandFinally(in ProfilerFinallyContext context)
-    {
-    }
-
-    public void ReaderFinished(in ProfilerReaderFinishedContext context)
+    public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state)
     {
     }
 }

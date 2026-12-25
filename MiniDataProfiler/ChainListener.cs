@@ -20,273 +20,324 @@ public sealed class ChainListener : IProfileListener
     private static void ReportError(IProfileListener listener, string method, Exception ex) =>
         Trace.TraceError("Profile listener error. type=[{0}], method=[{1}], exception=[{2}]", listener.GetType().Name, method, ex);
 
-    public void NonQueryExecuting(in ProfilerExecutingContext context)
+    public object? NonQueryExecuting(in ProfilerExecutingContext context)
     {
-        foreach (var listener in listeners)
+        object?[]? states = null;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.NonQueryExecuting(in context);
+                var state = listeners[i].NonQueryExecuting(in context);
+                if (state is not null)
+                {
+                    states ??= new object?[listeners.Length];
+                    states[i] = state;
+                }
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(NonQueryExecuting), ex);
+                ReportError(listeners[i], nameof(NonQueryExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state)
+    {
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].NonQueryExecuted(in context, states?[i]);
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(NonQueryExecuted), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void NonQueryExecuted(in ProfilerExecutedContext<int> context)
+    public object? ScalarExecuting(in ProfilerExecutingContext context)
     {
-        foreach (var listener in listeners)
+        object?[]? states = null;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.NonQueryExecuted(in context);
+                var state = listeners[i].ScalarExecuting(in context);
+                if (state is not null)
+                {
+                    states ??= new object?[listeners.Length];
+                    states[i] = state;
+                }
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(NonQueryExecuted), ex);
+                ReportError(listeners[i], nameof(ScalarExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state)
+    {
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].ScalarExecuted(in context, states?[i]);
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(ScalarExecuted), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void ScalarExecuting(in ProfilerExecutingContext context)
+    public object? ReaderExecuting(in ProfilerExecutingContext context)
     {
-        foreach (var listener in listeners)
+        object?[]? states = null;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.ScalarExecuting(in context);
+                var state = listeners[i].ReaderExecuting(in context);
+                if (state is not null)
+                {
+                    states ??= new object?[listeners.Length];
+                    states[i] = state;
+                }
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(ScalarExecuting), ex);
+                ReportError(listeners[i], nameof(ReaderExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state)
+    {
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].ReaderExecuted(in context, states?[i]);
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(ReaderExecuted), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void ScalarExecuted(in ProfilerExecutedContext<object?> context)
+    public void CommandFailed(in ProfilerFailedContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.ScalarExecuted(in context);
+                listeners[i].CommandFailed(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(ScalarExecuted), ex);
+                ReportError(listeners[i], nameof(CommandFailed), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void ReaderExecuting(in ProfilerExecutingContext context)
+    public void CommandFinally(in ProfilerFinallyContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.ReaderExecuting(in context);
+                listeners[i].CommandFinally(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(ReaderExecuting), ex);
+                ReportError(listeners[i], nameof(CommandFinally), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context)
+    public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.ReaderExecuted(in context);
+                listeners[i].ReaderFinished(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(ReaderExecuted), ex);
+                ReportError(listeners[i], nameof(ReaderFinished), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void CommandFailed(in ProfilerFailedContext context)
+    public object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
     {
-        foreach (var listener in listeners)
+        object?[]? states = null;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.CommandFailed(in context);
+                var state = listeners[i].BatchNonQueryExecuting(in context);
+                if (state is not null)
+                {
+                    states ??= new object?[listeners.Length];
+                    states[i] = state;
+                }
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(CommandFailed), ex);
+                ReportError(listeners[i], nameof(BatchNonQueryExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state)
+    {
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].BatchNonQueryExecuted(in context, states?[i]);
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(BatchNonQueryExecuted), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void CommandFinally(in ProfilerFinallyContext context)
+    public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
     {
-        foreach (var listener in listeners)
+        object?[]? states = null;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.CommandFinally(in context);
+                var state = listeners[i].BatchReaderExecuting(in context);
+                if (state is not null)
+                {
+                    states ??= new object?[listeners.Length];
+                    states[i] = state;
+                }
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(CommandFinally), ex);
+                ReportError(listeners[i], nameof(BatchReaderExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state)
+    {
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].BatchReaderExecuted(in context, states?[i]);
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(BatchReaderExecuted), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void ReaderFinished(in ProfilerReaderFinishedContext context)
+    public void BatchFailed(in BatchProfilerFailedContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.ReaderFinished(in context);
+                listeners[i].BatchFailed(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(ReaderFinished), ex);
+                ReportError(listeners[i], nameof(BatchFailed), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
+    public void BatchFinally(in BatchProfilerFinallyContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.BatchNonQueryExecuting(in context);
+                listeners[i].BatchFinally(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(BatchNonQueryExecuting), ex);
+                ReportError(listeners[i], nameof(BatchFinally), ex);
             }
 #pragma warning restore CA1031
         }
     }
 
-    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context)
+    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state)
     {
-        foreach (var listener in listeners)
+        var states = (object?[]?)state;
+        for (var i = 0; i < listeners.Length; i++)
         {
 #pragma warning disable CA1031
             try
             {
-                listener.BatchNonQueryExecuted(in context);
+                listeners[i].BatchReaderFinished(in context, states?[i]);
             }
             catch (Exception ex)
             {
-                ReportError(listener, nameof(BatchNonQueryExecuted), ex);
-            }
-#pragma warning restore CA1031
-        }
-    }
-
-    public void BatchReaderExecuting(in BatchProfilerExecutingContext context)
-    {
-        foreach (var listener in listeners)
-        {
-#pragma warning disable CA1031
-            try
-            {
-                listener.BatchReaderExecuting(in context);
-            }
-            catch (Exception ex)
-            {
-                ReportError(listener, nameof(BatchReaderExecuting), ex);
-            }
-#pragma warning restore CA1031
-        }
-    }
-
-    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context)
-    {
-        foreach (var listener in listeners)
-        {
-#pragma warning disable CA1031
-            try
-            {
-                listener.BatchReaderExecuted(in context);
-            }
-            catch (Exception ex)
-            {
-                ReportError(listener, nameof(BatchReaderExecuted), ex);
-            }
-#pragma warning restore CA1031
-        }
-    }
-
-    public void BatchFailed(in BatchProfilerFailedContext context)
-    {
-        foreach (var listener in listeners)
-        {
-#pragma warning disable CA1031
-            try
-            {
-                listener.BatchFailed(in context);
-            }
-            catch (Exception ex)
-            {
-                ReportError(listener, nameof(BatchFailed), ex);
-            }
-#pragma warning restore CA1031
-        }
-    }
-
-    public void BatchFinally(in BatchProfilerFinallyContext context)
-    {
-        foreach (var listener in listeners)
-        {
-#pragma warning disable CA1031
-            try
-            {
-                listener.BatchFinally(in context);
-            }
-            catch (Exception ex)
-            {
-                ReportError(listener, nameof(BatchFinally), ex);
-            }
-#pragma warning restore CA1031
-        }
-    }
-
-    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context)
-    {
-        foreach (var listener in listeners)
-        {
-#pragma warning disable CA1031
-            try
-            {
-                listener.BatchReaderFinished(in context);
-            }
-            catch (Exception ex)
-            {
-                ReportError(listener, nameof(BatchReaderFinished), ex);
+                ReportError(listeners[i], nameof(BatchReaderFinished), ex);
             }
 #pragma warning restore CA1031
         }

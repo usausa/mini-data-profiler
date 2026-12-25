@@ -68,111 +68,111 @@ internal sealed class ProfileDbDataSourceBatch : DbBatch
     public override int ExecuteNonQuery()
     {
         var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteNonQuery, this);
-        listener.BatchNonQueryExecuting(in executingContext);
+        var state = listener.BatchNonQueryExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = batch.ExecuteNonQuery();
             var executedContext = new BatchProfilerExecutedContext<int>(EventType.BatchExecuteNonQuery, this, result, Stopwatch.GetElapsedTime(start));
-            listener.BatchNonQueryExecuted(in executedContext);
+            listener.BatchNonQueryExecuted(in executedContext, state);
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteNonQuery, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.BatchFailed(in failedContext);
+            listener.BatchFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteNonQuery, this);
-            listener.BatchFinally(in finallyContext);
+            listener.BatchFinally(in finallyContext, state);
         }
     }
 
     public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken = default)
     {
         var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteNonQueryAsync, this);
-        listener.BatchNonQueryExecuting(in executingContext);
+        var state = listener.BatchNonQueryExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             var executedContext = new BatchProfilerExecutedContext<int>(EventType.BatchExecuteNonQueryAsync, this, result, Stopwatch.GetElapsedTime(start));
-            listener.BatchNonQueryExecuted(in executedContext);
+            listener.BatchNonQueryExecuted(in executedContext, state);
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteNonQueryAsync, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.BatchFailed(in failedContext);
+            listener.BatchFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteNonQueryAsync, this);
-            listener.BatchFinally(in finallyContext);
+            listener.BatchFinally(in finallyContext, state);
         }
     }
 
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
     {
         var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteReader, this);
-        listener.BatchReaderExecuting(in executingContext);
+        var state = listener.BatchReaderExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
-        IProfilerReaderState? readerState = null;
+        var hasReader = false;
         try
         {
             var reader = batch.ExecuteReader(behavior);
             var executedContext = new BatchProfilerExecutedContext<DbDataReader>(EventType.BatchExecuteReader, this, reader, Stopwatch.GetElapsedTime(start));
-            listener.BatchReaderExecuted(in executedContext);
-            var result = Wrap(reader, EventType.BatchExecuteReader, start);
-            readerState = result as IProfilerReaderState;
+            listener.BatchReaderExecuted(in executedContext, state);
+            var result = Wrap(reader, EventType.BatchExecuteReader, start, state);
+            hasReader = wrapReader;
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteReader, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.BatchFailed(in failedContext);
+            listener.BatchFailed(in failedContext, state);
             throw;
         }
         finally
         {
-            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteReader, this, readerState);
-            listener.BatchFinally(in finallyContext);
+            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteReader, this, hasReader);
+            listener.BatchFinally(in finallyContext, state);
         }
     }
 
     protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
     {
         var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteReaderAsync, this);
-        listener.BatchReaderExecuting(in executingContext);
+        var state = listener.BatchReaderExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
-        IProfilerReaderState? readerState = null;
+        var hasReader = false;
         try
         {
             var reader = await batch.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
             var executedContext = new BatchProfilerExecutedContext<DbDataReader>(EventType.BatchExecuteReaderAsync, this, reader, Stopwatch.GetElapsedTime(start));
-            listener.BatchReaderExecuted(in executedContext);
-            var result = Wrap(reader, EventType.BatchExecuteReaderAsync, start);
-            readerState = result as IProfilerReaderState;
+            listener.BatchReaderExecuted(in executedContext, state);
+            var result = Wrap(reader, EventType.BatchExecuteReaderAsync, start, state);
+            hasReader = wrapReader;
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteReaderAsync, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.BatchFailed(in failedContext);
+            listener.BatchFailed(in failedContext, state);
             throw;
         }
         finally
         {
-            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteReaderAsync, this, readerState);
-            listener.BatchFinally(in finallyContext);
+            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteReaderAsync, this, hasReader);
+            listener.BatchFinally(in finallyContext, state);
         }
     }
 
-    private DbDataReader Wrap(DbDataReader reader, EventType eventType, long start) =>
-        wrapReader ? new ProfileBatchDbDataReader(listener, this, reader, eventType, start) : reader;
+    private DbDataReader Wrap(DbDataReader reader, EventType eventType, long start, object? state) =>
+        wrapReader ? new ProfileBatchDbDataReader(listener, this, reader, eventType, start, state) : reader;
 
     // Operation
 

@@ -4,35 +4,35 @@ using System.Data.Common;
 
 public interface IProfileListener
 {
-    void NonQueryExecuting(in ProfilerExecutingContext context);
+    object? NonQueryExecuting(in ProfilerExecutingContext context);
 
-    void NonQueryExecuted(in ProfilerExecutedContext<int> context);
+    void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state);
 
-    void ScalarExecuting(in ProfilerExecutingContext context);
+    object? ScalarExecuting(in ProfilerExecutingContext context);
 
-    void ScalarExecuted(in ProfilerExecutedContext<object?> context);
+    void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state);
 
-    void ReaderExecuting(in ProfilerExecutingContext context);
+    object? ReaderExecuting(in ProfilerExecutingContext context);
 
-    void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context);
+    void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state);
 
-    void CommandFailed(in ProfilerFailedContext context);
+    void CommandFailed(in ProfilerFailedContext context, object? state);
 
-    void CommandFinally(in ProfilerFinallyContext context);
+    void CommandFinally(in ProfilerFinallyContext context, object? state);
 
-    void ReaderFinished(in ProfilerReaderFinishedContext context);
+    void ReaderFinished(in ProfilerReaderFinishedContext context, object? state);
 
-    void BatchNonQueryExecuting(in BatchProfilerExecutingContext context);
+    object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context);
 
-    void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context);
+    void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state);
 
-    void BatchReaderExecuting(in BatchProfilerExecutingContext context);
+    object? BatchReaderExecuting(in BatchProfilerExecutingContext context);
 
-    void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context);
+    void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state);
 
-    void BatchFailed(in BatchProfilerFailedContext context);
+    void BatchFailed(in BatchProfilerFailedContext context, object? state);
 
-    void BatchFinally(in BatchProfilerFinallyContext context);
+    void BatchFinally(in BatchProfilerFinallyContext context, object? state);
 
-    void BatchReaderFinished(in BatchProfilerReaderFinishedContext context);
+    void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state);
 }

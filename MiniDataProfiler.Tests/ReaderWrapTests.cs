@@ -246,4 +246,79 @@ public sealed class ReaderWrapTests
         Assert.Contains(nameof(IProfileListener.ReaderFinished), listener.Events);
         Assert.Equal(2, listener.LastRecordsRead);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReaderSyncFinallyHasReaderOnlyWhenWrapped(bool wrapReader)
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var con = CreateMockConnection(listener, wrapReader);
+        using var ds = CreateMockDataSource(listener, wrapReader);
+
+        // Act
+        using var cmd = con.CreateCommand();
+        cmd.ExecuteReader().Dispose();
+        using var dsCmd = ds.CreateCommand();
+        dsCmd.ExecuteReader().Dispose();
+        using var batch = con.CreateBatch();
+        batch.ExecuteReader().Dispose();
+        using var dsBatch = ds.CreateBatch();
+        dsBatch.ExecuteReader().Dispose();
+
+        // Assert
+        Assert.Equal(Enumerable.Repeat(wrapReader, 4), listener.HasReaders);
+    }
+
+    private static ProfileDbConnection CreateMockConnection(RecordingListener listener, bool wrapReader)
+    {
+#pragma warning disable CA2000
+        var inner = new DisposeRecordingDbConnection([]);
+#pragma warning restore CA2000
+        return new ProfileDbConnection(listener, inner, new ProfilerOption { WrapDataReader = wrapReader });
+    }
+
+    private static ProfileDbDataSource CreateMockDataSource(RecordingListener listener, bool wrapReader)
+    {
+#pragma warning disable CA2000
+        var inner = new DisposeRecordingDbDataSource([]);
+#pragma warning restore CA2000
+        return new ProfileDbDataSource(listener, inner, new ProfilerOption { WrapDataReader = wrapReader });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReaderAsyncFinallyHasReaderOnlyWhenWrapped(bool wrapReader)
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var con = CreateMockConnection(listener, wrapReader);
+        await using var ds = CreateMockDataSource(listener, wrapReader);
+
+        // Act
+        await using var cmd = con.CreateCommand();
+        await using (await cmd.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
+        {
+        }
+
+        await using var dsCmd = ds.CreateCommand();
+        await using (await dsCmd.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
+        {
+        }
+
+        await using var batch = con.CreateBatch();
+        await using (await batch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
+        {
+        }
+
+        await using var dsBatch = ds.CreateBatch();
+        await using (await dsBatch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
+        {
+        }
+
+        // Assert
+        Assert.Equal(Enumerable.Repeat(wrapReader, 4), listener.HasReaders);
+    }
 }

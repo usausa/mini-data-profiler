@@ -18,20 +18,9 @@ public sealed class OpenTelemetryListenerOption
 
 public sealed class OpenTelemetryListener : IProfileListener, IDisposable
 {
-#pragma warning disable SA1401
-    private sealed class AsyncLocalData
-    {
-        public Activity? Activity;
-
-        public bool HasError;
-    }
-#pragma warning restore SA1401
-
     private readonly OpenTelemetryListenerOption option;
 
     private readonly ActivitySource activitySource;
-
-    private static readonly AsyncLocal<AsyncLocalData?> LocalData = new();
 
     public OpenTelemetryListener(OpenTelemetryListenerOption option)
     {
@@ -44,70 +33,48 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         activitySource.Dispose();
     }
 
-    private static AsyncLocalData GetAsyncLocalData()
-    {
-        var data = LocalData.Value;
-        if (data is null)
-        {
-            data = new AsyncLocalData();
-            LocalData.Value = data;
-        }
-
-        return data;
-    }
-
-    public void NonQueryExecuting(in ProfilerExecutingContext context) =>
+    public object? NonQueryExecuting(in ProfilerExecutingContext context) =>
         StartActivity(context.EventType, context.Command);
 
-    public void NonQueryExecuted(in ProfilerExecutedContext<int> context)
+    public void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state)
     {
         if (!option.UseResultTag)
         {
             return;
         }
 
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        activity?.SetTag("db.response.rows_affected", context.Result);
+        (state as Activity)?.SetTag("db.response.rows_affected", context.Result);
     }
 
-    public void ScalarExecuting(in ProfilerExecutingContext context) =>
+    public object? ScalarExecuting(in ProfilerExecutingContext context) =>
         StartActivity(context.EventType, context.Command);
 
-    public void ScalarExecuted(in ProfilerExecutedContext<object?> context)
+    public void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state)
     {
         if (!option.UseResultTag)
         {
             return;
         }
 
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        activity?.SetTag("db.response.returned_value", context.Result);
+        (state as Activity)?.SetTag("db.response.returned_value", context.Result);
     }
 
-    public void ReaderExecuting(in ProfilerExecutingContext context) =>
+    public object? ReaderExecuting(in ProfilerExecutingContext context) =>
         StartActivity(context.EventType, context.Command);
 
-    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context)
+    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state)
     {
         if (!option.UseResultTag || (context.Result.RecordsAffected < 0))
         {
             return;
         }
 
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        activity?.SetTag("db.response.rows_affected", context.Result.RecordsAffected);
+        (state as Activity)?.SetTag("db.response.rows_affected", context.Result.RecordsAffected);
     }
 
-    public void CommandFailed(in ProfilerFailedContext context)
+    public void CommandFailed(in ProfilerFailedContext context, object? state)
     {
-        var data = GetAsyncLocalData();
-        data.HasError = true;
-
-        var activity = data.Activity;
-        if (activity is null)
+        if (state is not Activity activity)
         {
             return;
         }
@@ -118,67 +85,53 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         }
 
         activity.SetTag("db.response.elapsed_ms", (long)context.Duration.TotalMilliseconds);
+        activity.SetStatus(ActivityStatusCode.Error);
     }
 
-    public void CommandFinally(in ProfilerFinallyContext context)
+    public void CommandFinally(in ProfilerFinallyContext context, object? state)
     {
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        var hasError = data.HasError;
-        data.Activity = null;
-        data.HasError = false;
-        if (activity is null)
+        if ((state is not Activity activity) || context.HasReader)
         {
             return;
         }
 
-        if ((context.Reader is not null) && !hasError)
+        if (activity.Status != ActivityStatusCode.Error)
         {
-            context.Reader.ListenerState = activity;
-            return;
+            activity.SetStatus(ActivityStatusCode.Ok);
         }
 
-        activity.SetStatus(hasError ? ActivityStatusCode.Error : ActivityStatusCode.Ok);
         activity.Dispose();
     }
 
-    public void BatchNonQueryExecuting(in BatchProfilerExecutingContext context) =>
+    public object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context) =>
         StartBatchActivity(context.EventType, context.Batch);
 
-    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context)
+    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state)
     {
         if (!option.UseResultTag)
         {
             return;
         }
 
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        activity?.SetTag("db.response.rows_affected", context.Result);
+        (state as Activity)?.SetTag("db.response.rows_affected", context.Result);
     }
 
-    public void BatchReaderExecuting(in BatchProfilerExecutingContext context) =>
+    public object? BatchReaderExecuting(in BatchProfilerExecutingContext context) =>
         StartBatchActivity(context.EventType, context.Batch);
 
-    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context)
+    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state)
     {
         if (!option.UseResultTag || (context.Result.RecordsAffected < 0))
         {
             return;
         }
 
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        activity?.SetTag("db.response.rows_affected", context.Result.RecordsAffected);
+        (state as Activity)?.SetTag("db.response.rows_affected", context.Result.RecordsAffected);
     }
 
-    public void BatchFailed(in BatchProfilerFailedContext context)
+    public void BatchFailed(in BatchProfilerFailedContext context, object? state)
     {
-        var data = GetAsyncLocalData();
-        data.HasError = true;
-
-        var activity = data.Activity;
-        if (activity is null)
+        if (state is not Activity activity)
         {
             return;
         }
@@ -189,44 +142,36 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         }
 
         activity.SetTag("db.response.elapsed_ms", (long)context.Duration.TotalMilliseconds);
+        activity.SetStatus(ActivityStatusCode.Error);
     }
 
-    public void BatchFinally(in BatchProfilerFinallyContext context)
+    public void BatchFinally(in BatchProfilerFinallyContext context, object? state)
     {
-        var data = GetAsyncLocalData();
-        var activity = data.Activity;
-        var hasError = data.HasError;
-        data.Activity = null;
-        data.HasError = false;
-        if (activity is null)
+        if ((state is not Activity activity) || context.HasReader)
         {
             return;
         }
 
-        if ((context.Reader is not null) && !hasError)
+        if (activity.Status != ActivityStatusCode.Error)
         {
-            context.Reader.ListenerState = activity;
-            return;
+            activity.SetStatus(ActivityStatusCode.Ok);
         }
 
-        activity.SetStatus(hasError ? ActivityStatusCode.Error : ActivityStatusCode.Ok);
         activity.Dispose();
     }
 
-    public void ReaderFinished(in ProfilerReaderFinishedContext context) =>
-        RecordReaderFinished(context.Reader, context.RecordsRead, context.Duration);
+    public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state) =>
+        RecordReaderFinished(state, context.RecordsRead, context.Duration);
 
-    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context) =>
-        RecordReaderFinished(context.Reader, context.RecordsRead, context.Duration);
+    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state) =>
+        RecordReaderFinished(state, context.RecordsRead, context.Duration);
 
-    private void RecordReaderFinished(IProfilerReaderState reader, int recordsRead, TimeSpan duration)
+    private void RecordReaderFinished(object? state, int recordsRead, TimeSpan duration)
     {
-        if (reader.ListenerState is not Activity activity)
+        if (state is not Activity activity)
         {
             return;
         }
-
-        reader.ListenerState = null;
 
         if (option.UseResultTag)
         {
@@ -238,16 +183,12 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         activity.Dispose();
     }
 
-    private void StartBatchActivity(EventType eventType, DbBatch batch)
+    private Activity? StartBatchActivity(EventType eventType, DbBatch batch)
     {
         var activity = activitySource.CreateActivity(eventType.AsString(), ActivityKind.Client);
-
-        var data = GetAsyncLocalData();
-        data.Activity = activity;
-        data.HasError = false;
         if (activity is null)
         {
-            return;
+            return null;
         }
 
         if (option.UseSqlTag)
@@ -256,6 +197,7 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         }
 
         activity.Start();
+        return activity;
     }
 
     [SkipLocalsInit]
@@ -281,16 +223,12 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         return handler.ToStringAndClear();
     }
 
-    private void StartActivity(EventType eventType, DbCommand command)
+    private Activity? StartActivity(EventType eventType, DbCommand command)
     {
         var activity = activitySource.CreateActivity(eventType.AsString(), ActivityKind.Client);
-
-        var data = GetAsyncLocalData();
-        data.Activity = activity;
-        data.HasError = false;
         if (activity is null)
         {
-            return;
+            return null;
         }
 
         if (option.UseSqlTag)
@@ -304,6 +242,7 @@ public sealed class OpenTelemetryListener : IProfileListener, IDisposable
         }
 
         activity.Start();
+        return activity;
     }
 
     [SkipLocalsInit]

@@ -31,11 +31,11 @@ public sealed class LoggingListener : IProfileListener
         this.option = option;
     }
 
-    public void NonQueryExecuting(in ProfilerExecutingContext context)
+    public object? NonQueryExecuting(in ProfilerExecutingContext context)
     {
         if (!option.OutputStartLog)
         {
-            return;
+            return null;
         }
 
         if (option.OutputParameter)
@@ -46,9 +46,11 @@ public sealed class LoggingListener : IProfileListener
         {
             log.InfoExecuting(context.EventType.AsString(), context.Command.CommandText);
         }
+
+        return null;
     }
 
-    public void NonQueryExecuted(in ProfilerExecutedContext<int> context)
+    public void NonQueryExecuted(in ProfilerExecutedContext<int> context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -65,11 +67,11 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void ScalarExecuting(in ProfilerExecutingContext context)
+    public object? ScalarExecuting(in ProfilerExecutingContext context)
     {
         if (!option.OutputStartLog)
         {
-            return;
+            return null;
         }
 
         if (option.OutputParameter)
@@ -80,9 +82,11 @@ public sealed class LoggingListener : IProfileListener
         {
             log.InfoExecuting(context.EventType.AsString(), context.Command.CommandText);
         }
+
+        return null;
     }
 
-    public void ScalarExecuted(in ProfilerExecutedContext<object?> context)
+    public void ScalarExecuted(in ProfilerExecutedContext<object?> context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -99,11 +103,11 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void ReaderExecuting(in ProfilerExecutingContext context)
+    public object? ReaderExecuting(in ProfilerExecutingContext context)
     {
         if (!option.OutputStartLog)
         {
-            return;
+            return null;
         }
 
         if (option.OutputParameter)
@@ -114,9 +118,11 @@ public sealed class LoggingListener : IProfileListener
         {
             log.InfoExecuting(context.EventType.AsString(), context.Command.CommandText);
         }
+
+        return null;
     }
 
-    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context)
+    public void ReaderExecuted(in ProfilerExecutedContext<DbDataReader> context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -148,7 +154,7 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void CommandFailed(in ProfilerFailedContext context)
+    public void CommandFailed(in ProfilerFailedContext context, object? state)
     {
         if (!option.OutputExceptionLog)
         {
@@ -165,12 +171,12 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void CommandFinally(in ProfilerFinallyContext context)
+    public void CommandFinally(in ProfilerFinallyContext context, object? state)
     {
         // Do Nothing
     }
 
-    public void ReaderFinished(in ProfilerReaderFinishedContext context)
+    public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -187,17 +193,19 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
+    public object? BatchNonQueryExecuting(in BatchProfilerExecutingContext context)
     {
         if (!option.OutputStartLog)
         {
-            return;
+            return null;
         }
 
         log.InfoExecuting(context.EventType.AsString(), MakeBatchSqlText(context.Batch));
+
+        return null;
     }
 
-    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context)
+    public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -207,17 +215,19 @@ public sealed class LoggingListener : IProfileListener
         log.InfoNonQueryExecuted((long)context.Duration.TotalMilliseconds, context.EventType.AsString(), context.Result, MakeBatchSqlText(context.Batch));
     }
 
-    public void BatchReaderExecuting(in BatchProfilerExecutingContext context)
+    public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
     {
         if (!option.OutputStartLog)
         {
-            return;
+            return null;
         }
 
         log.InfoExecuting(context.EventType.AsString(), MakeBatchSqlText(context.Batch));
+
+        return null;
     }
 
-    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context)
+    public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {
@@ -235,7 +245,7 @@ public sealed class LoggingListener : IProfileListener
         }
     }
 
-    public void BatchFailed(in BatchProfilerFailedContext context)
+    public void BatchFailed(in BatchProfilerFailedContext context, object? state)
     {
         if (!option.OutputExceptionLog)
         {
@@ -245,12 +255,12 @@ public sealed class LoggingListener : IProfileListener
         log.ErrorException((long)context.Duration.TotalMilliseconds, context.EventType.AsString(), MakeBatchSqlText(context.Batch), context.Exception);
     }
 
-    public void BatchFinally(in BatchProfilerFinallyContext context)
+    public void BatchFinally(in BatchProfilerFinallyContext context, object? state)
     {
         // Do Nothing
     }
 
-    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context)
+    public void BatchReaderFinished(in BatchProfilerReaderFinishedContext context, object? state)
     {
         if (!option.OutputFinallyLog || (context.Duration < option.ElapsedThreshold))
         {

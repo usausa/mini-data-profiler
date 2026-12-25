@@ -108,171 +108,171 @@ internal sealed class ProfileDbCommand : DbCommand
     public override int ExecuteNonQuery()
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteNonQuery, this);
-        listener.NonQueryExecuting(in executingContext);
+        var state = listener.NonQueryExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = cmd.ExecuteNonQuery();
             var executedContext = new ProfilerExecutedContext<int>(EventType.ExecuteNonQuery, this, result, Stopwatch.GetElapsedTime(start));
-            listener.NonQueryExecuted(in executedContext);
+            listener.NonQueryExecuted(in executedContext, state);
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteNonQuery, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new ProfilerFinallyContext(EventType.ExecuteNonQuery, this);
-            listener.CommandFinally(in finallyContext);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
     public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteNonQueryAsync, this);
-        listener.NonQueryExecuting(in executingContext);
+        var state = listener.NonQueryExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<int>(EventType.ExecuteNonQueryAsync, this, result, Stopwatch.GetElapsedTime(start));
-            listener.NonQueryExecuted(in executedContext);
+            listener.NonQueryExecuted(in executedContext, state);
 
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteNonQueryAsync, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new ProfilerFinallyContext(EventType.ExecuteNonQueryAsync, this);
-            listener.CommandFinally(in finallyContext);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
     public override object? ExecuteScalar()
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteScalar, this);
-        listener.ScalarExecuting(in executingContext);
+        var state = listener.ScalarExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = cmd.ExecuteScalar();
 
             var executedContext = new ProfilerExecutedContext<object?>(EventType.ExecuteScalar, this, result, Stopwatch.GetElapsedTime(start));
-            listener.ScalarExecuted(in executedContext);
+            listener.ScalarExecuted(in executedContext, state);
 
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteScalar, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new ProfilerFinallyContext(EventType.ExecuteScalar, this);
-            listener.CommandFinally(in finallyContext);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
     public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteScalarAsync, this);
-        listener.ScalarExecuting(in executingContext);
+        var state = listener.ScalarExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
         try
         {
             var result = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<object?>(EventType.ExecuteScalarAsync, this, result, Stopwatch.GetElapsedTime(start));
-            listener.ScalarExecuted(in executedContext);
+            listener.ScalarExecuted(in executedContext, state);
 
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteScalarAsync, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
             var finallyContext = new ProfilerFinallyContext(EventType.ExecuteScalarAsync, this);
-            listener.CommandFinally(in finallyContext);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteReader, this);
-        listener.ReaderExecuting(in executingContext);
+        var state = listener.ReaderExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
-        IProfilerReaderState? readerState = null;
+        var hasReader = false;
         try
         {
             var reader = cmd.ExecuteReader(behavior);
 
             var executedContext = new ProfilerExecutedContext<DbDataReader>(EventType.ExecuteReader, this, reader, Stopwatch.GetElapsedTime(start));
-            listener.ReaderExecuted(in executedContext);
+            listener.ReaderExecuted(in executedContext, state);
 
-            var result = Wrap(reader, EventType.ExecuteReader, start);
-            readerState = result as IProfilerReaderState;
+            var result = Wrap(reader, EventType.ExecuteReader, start, state);
+            hasReader = wrapReader;
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteReader, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
-            var finallyContext = new ProfilerFinallyContext(EventType.ExecuteReader, this, readerState);
-            listener.CommandFinally(in finallyContext);
+            var finallyContext = new ProfilerFinallyContext(EventType.ExecuteReader, this, hasReader);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
     protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
     {
         var executingContext = new ProfilerExecutingContext(EventType.ExecuteReaderAsync, this);
-        listener.ReaderExecuting(in executingContext);
+        var state = listener.ReaderExecuting(in executingContext);
         var start = Stopwatch.GetTimestamp();
-        IProfilerReaderState? readerState = null;
+        var hasReader = false;
         try
         {
             var reader = await cmd.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<DbDataReader>(EventType.ExecuteReaderAsync, this, reader, Stopwatch.GetElapsedTime(start));
-            listener.ReaderExecuted(in executedContext);
+            listener.ReaderExecuted(in executedContext, state);
 
-            var result = Wrap(reader, EventType.ExecuteReaderAsync, start);
-            readerState = result as IProfilerReaderState;
+            var result = Wrap(reader, EventType.ExecuteReaderAsync, start, state);
+            hasReader = wrapReader;
             return result;
         }
         catch (Exception ex)
         {
             var failedContext = new ProfilerFailedContext(EventType.ExecuteReaderAsync, this, ex, Stopwatch.GetElapsedTime(start));
-            listener.CommandFailed(in failedContext);
+            listener.CommandFailed(in failedContext, state);
             throw;
         }
         finally
         {
-            var finallyContext = new ProfilerFinallyContext(EventType.ExecuteReaderAsync, this, readerState);
-            listener.CommandFinally(in finallyContext);
+            var finallyContext = new ProfilerFinallyContext(EventType.ExecuteReaderAsync, this, hasReader);
+            listener.CommandFinally(in finallyContext, state);
         }
     }
 
-    private DbDataReader Wrap(DbDataReader reader, EventType eventType, long start) =>
-        wrapReader ? new ProfileCommandDbDataReader(listener, this, reader, eventType, start) : reader;
+    private DbDataReader Wrap(DbDataReader reader, EventType eventType, long start, object? state) =>
+        wrapReader ? new ProfileCommandDbDataReader(listener, this, reader, eventType, start, state) : reader;
 
     // Operation
 
