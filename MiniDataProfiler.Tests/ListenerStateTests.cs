@@ -1,6 +1,8 @@
 namespace MiniDataProfiler;
 
+using System.Data;
 using System.Data.Common;
+using System.Runtime.CompilerServices;
 
 using Microsoft.Data.Sqlite;
 
@@ -365,5 +367,304 @@ public sealed class ListenerStateTests
 
         // Assert
         AssertStates(2, listener);
+    }
+
+    //--------------------------------------------------------------------------------
+    // Combination
+    //--------------------------------------------------------------------------------
+
+    private static void AssertCombinations(int count, Func<RecordingListener[], IProfileListener[]> create)
+    {
+        var patterns = Enumerable.Range(0, 1 << count).ToArray();
+        var sequences =
+            from first in patterns
+            from second in patterns
+            from third in patterns
+            select new[] { first, second, third };
+        foreach (var sequence in sequences)
+        {
+            var listeners = Enumerable.Range(0, count).Select(static _ => new RecordingListener()).ToArray();
+            using var con = CreateConnection(create(listeners));
+            using var cmd = con.CreateCommand();
+
+            foreach (var pattern in sequence)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    listeners[i].State = (pattern & (1 << i)) != 0 ? new object() : null;
+                    listeners[i].States.Clear();
+                }
+
+                cmd.ExecuteNonQuery();
+
+                AssertStates(2, listeners);
+            }
+        }
+    }
+
+    [Fact]
+    public void TwoListenersReceiveOwnStateInAnyCombination() =>
+        AssertCombinations(2, static x => [x[0], x[1]]);
+
+    [Fact]
+    public void ThreeListenersReceiveOwnStateInAnyCombination() =>
+        AssertCombinations(3, static x => [x[0], x[1], x[2]]);
+
+    [Fact]
+    public void FirstNestedChainReceivesOwnStateInAnyCombination() =>
+        AssertCombinations(3, static x => [new ChainListener(x[0], x[1]), x[2]]);
+
+    [Fact]
+    public void LastNestedChainReceivesOwnStateInAnyCombination() =>
+        AssertCombinations(3, static x => [x[0], new ChainListener(x[1], x[2])]);
+
+    [Fact]
+    public async Task DifferentLengthChainsReceiveOwnState()
+    {
+        // Arrange
+        var listener1 = new RecordingListener { State = new object() };
+        var listener2 = new RecordingListener { State = new object() };
+        var listener3 = new RecordingListener { State = new object() };
+        await using var con1 = CreateConnection(listener1, listener2);
+        await using var con2 = CreateConnection(listener1, listener2, listener3);
+        await using var cmd1 = con1.CreateCommand();
+        await using var cmd2 = con2.CreateCommand();
+
+        // Act
+        await Task.Factory.StartNew(
+            static x =>
+            {
+                foreach (var cmd in (DbCommand[])x!)
+                {
+                    cmd.ExecuteNonQuery();
+                }
+            },
+            new[] { cmd1, cmd2, cmd1 },
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default).ConfigureAwait(true);
+
+        // Assert
+        AssertStates(6, listener1, listener2);
+        AssertStates(2, listener3);
+    }
+
+    //--------------------------------------------------------------------------------
+    // Overlap
+    //--------------------------------------------------------------------------------
+
+    [Fact]
+    public void CommandWhileReaderOpenKeepsReaderState()
+    {
+        // Arrange
+        var listener1 = new RecordingListener { State = "reader1" };
+        var listener2 = new RecordingListener { State = "reader2" };
+        using var con = CreateConnection(listener1, listener2);
+        using var cmd = con.CreateCommand();
+
+        // Act
+        using (cmd.ExecuteReader())
+        {
+            listener1.State = "command1";
+            listener2.State = "command2";
+            using var nested = con.CreateCommand();
+            nested.ExecuteNonQuery();
+        }
+
+        // Assert
+        Assert.Equal(["reader1", "reader1", "command1", "command1", "reader1"], listener1.States);
+        Assert.Equal(["reader2", "reader2", "command2", "command2", "reader2"], listener2.States);
+    }
+
+    [Fact]
+    public void BatchWhileReaderOpenKeepsReaderState()
+    {
+        // Arrange
+        var listener1 = new RecordingListener { State = "reader1" };
+        var listener2 = new RecordingListener { State = "reader2" };
+        using var con = CreateConnection(listener1, listener2);
+        using var batch = con.CreateBatch();
+
+        // Act
+        using (batch.ExecuteReader())
+        {
+            listener1.State = "batch1";
+            listener2.State = "batch2";
+            using var nested = con.CreateBatch();
+            nested.ExecuteNonQuery();
+        }
+
+        // Assert
+        Assert.Equal(["reader1", "reader1", "batch1", "batch1", "reader1"], listener1.States);
+        Assert.Equal(["reader2", "reader2", "batch2", "batch2", "reader2"], listener2.States);
+    }
+
+    //--------------------------------------------------------------------------------
+    // Allocation
+    //--------------------------------------------------------------------------------
+
+    private static ChainListener CreateBothStateChain() =>
+        new(new RecordingListener { State = new object() }, new RecordingListener { State = new object() });
+
+    [Fact]
+    public void SingleStateIsPassedAsIs()
+    {
+        // Arrange
+        var state = new object();
+        var chain = new ChainListener(new RecordingListener(), new RecordingListener { State = state });
+        using var cmd = new SqliteCommand();
+        var context = new ProfilerExecutingContext(EventType.ExecuteNonQuery, cmd);
+
+        // Act
+        var first = chain.NonQueryExecuting(in context);
+        var second = chain.NonQueryExecuting(in context);
+
+        // Assert
+        Assert.Same(state, first);
+        Assert.Same(state, second);
+    }
+
+    [Fact]
+    public void ArrayStateIsPassedAndKept()
+    {
+        // Arrange
+        var state = new object?[] { "value1", "value2" };
+        var listener1 = new RecordingListener();
+        var listener2 = new RecordingListener { State = state };
+        using var con = CreateConnection(listener1, listener2);
+
+        // Act
+        using var cmd = con.CreateCommand();
+        cmd.ExecuteNonQuery();
+
+        // Assert
+        AssertStates(2, listener1, listener2);
+        Assert.Equal(["value1", "value2"], state);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommandFinallyReusesStatesOnlyWithoutReader(bool hasReader)
+    {
+        // Arrange
+        var chain = CreateBothStateChain();
+        using var cmd = new SqliteCommand();
+        var executing = new ProfilerExecutingContext(EventType.ExecuteReader, cmd);
+        var context = new ProfilerFinallyContext(EventType.ExecuteReader, cmd, hasReader);
+
+        // Act
+        var states = chain.ReaderExecuting(in executing);
+        chain.CommandFinally(in context, states);
+        var next = chain.ReaderExecuting(in executing);
+
+        // Assert
+        Assert.Equal(!hasReader, ReferenceEquals(states, next));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BatchFinallyReusesStatesOnlyWithoutReader(bool hasReader)
+    {
+        // Arrange
+        var chain = CreateBothStateChain();
+        using var batch = new FakeDbBatch();
+        var executing = new BatchProfilerExecutingContext(EventType.BatchExecuteReader, batch);
+        var context = new BatchProfilerFinallyContext(EventType.BatchExecuteReader, batch, hasReader);
+
+        // Act
+        var states = chain.BatchReaderExecuting(in executing);
+        chain.BatchFinally(in context, states);
+        var next = chain.BatchReaderExecuting(in executing);
+
+        // Assert
+        Assert.Equal(!hasReader, ReferenceEquals(states, next));
+    }
+
+    [Fact]
+    public void ReaderFinishedReusesStates()
+    {
+        // Arrange
+        var chain = CreateBothStateChain();
+        using var cmd = new SqliteCommand();
+        var executing = new ProfilerExecutingContext(EventType.ExecuteReader, cmd);
+        var context = new ProfilerReaderFinishedContext(EventType.ExecuteReader, cmd, 0, TimeSpan.Zero);
+
+        // Act
+        var states = chain.ReaderExecuting(in executing);
+        chain.ReaderFinished(in context, states);
+        var next = chain.ReaderExecuting(in executing);
+
+        // Assert
+        Assert.Same(states, next);
+    }
+
+    [Fact]
+    public void BatchReaderFinishedReusesStates()
+    {
+        // Arrange
+        var chain = CreateBothStateChain();
+        using var batch = new FakeDbBatch();
+        var executing = new BatchProfilerExecutingContext(EventType.BatchExecuteReader, batch);
+        var context = new BatchProfilerReaderFinishedContext(EventType.BatchExecuteReader, batch, 0, TimeSpan.Zero);
+
+        // Act
+        var states = chain.BatchReaderExecuting(in executing);
+        chain.BatchReaderFinished(in context, states);
+        var next = chain.BatchReaderExecuting(in executing);
+
+        // Assert
+        Assert.Same(states, next);
+    }
+
+    //--------------------------------------------------------------------------------
+    // Release
+    //--------------------------------------------------------------------------------
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ReadWithState(RecordingListener listener, Func<CommandBehavior, DbDataReader> execute, out DbDataReader reader)
+    {
+        listener.State = new object();
+        var reference = new WeakReference(listener.State);
+        reader = execute(CommandBehavior.Default);
+        reader.Dispose();
+        listener.State = null;
+        listener.States.Clear();
+        return reference;
+    }
+
+    [Fact]
+    public void FinishedReaderReleasesState()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var con = CreateConnection(listener);
+        using var cmd = con.CreateCommand();
+
+        // Act
+        var reference = ReadWithState(listener, cmd.ExecuteReader, out var reader);
+        GC.Collect();
+
+        // Assert
+        Assert.False(reference.IsAlive);
+        GC.KeepAlive(reader);
+    }
+
+    [Fact]
+    public void FinishedBatchReaderReleasesState()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var con = CreateConnection(listener);
+        using var batch = con.CreateBatch();
+
+        // Act
+        var reference = ReadWithState(listener, batch.ExecuteReader, out var reader);
+        GC.Collect();
+
+        // Assert
+        Assert.False(reference.IsAlive);
+        GC.KeepAlive(reader);
     }
 }

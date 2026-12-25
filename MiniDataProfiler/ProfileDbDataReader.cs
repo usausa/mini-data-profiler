@@ -192,7 +192,7 @@ internal sealed class ProfileCommandDbDataReader : ProfileDbDataReader
 
     private readonly EventType eventType;
 
-    private readonly object? state;
+    private object? state;
 
     public ProfileCommandDbDataReader(IProfileListener listener, DbCommand command, DbDataReader reader, EventType eventType, long start, object? state)
         : base(reader, start)
@@ -207,6 +207,7 @@ internal sealed class ProfileCommandDbDataReader : ProfileDbDataReader
     {
         var context = new ProfilerReaderFinishedContext(eventType, command, recordsRead, duration);
         listener.ReaderFinished(in context, state);
+        state = null;
     }
 }
 
@@ -218,7 +219,7 @@ internal sealed class ProfileBatchDbDataReader : ProfileDbDataReader
 
     private readonly EventType eventType;
 
-    private readonly object? state;
+    private object? state;
 
     public ProfileBatchDbDataReader(IProfileListener listener, DbBatch batch, DbDataReader reader, EventType eventType, long start, object? state)
         : base(reader, start)
@@ -233,5 +234,6 @@ internal sealed class ProfileBatchDbDataReader : ProfileDbDataReader
     {
         var context = new BatchProfilerReaderFinishedContext(eventType, batch, recordsRead, duration);
         listener.BatchReaderFinished(in context, state);
+        state = null;
     }
 }

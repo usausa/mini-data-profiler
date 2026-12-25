@@ -202,6 +202,50 @@ public sealed class OpenTelemetryListenerTests
     }
 
     [Fact]
+    public void CommandWithTwoListenersRestoresCurrentActivity()
+    {
+        // Arrange
+        using var requestSource = new ActivitySource(RequestSourceName);
+        using var recorder = new ActivityRecorder(SourceName, RequestSourceName);
+        using var listener1 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var listener2 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var con = CreateConnection(new ChainListener(listener1, listener2), wrapReader: true);
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT id, val FROM t ORDER BY id";
+
+        using var request = requestSource.StartActivity("GET /api/items", ActivityKind.Server);
+
+        // Act
+        cmd.ExecuteScalar();
+
+        // Assert
+        Assert.NotNull(request);
+        Assert.Same(request, Activity.Current);
+    }
+
+    [Fact]
+    public void ReaderWrappedWithTwoListenersRestoresCurrentActivity()
+    {
+        // Arrange
+        using var requestSource = new ActivitySource(RequestSourceName);
+        using var recorder = new ActivityRecorder(SourceName, RequestSourceName);
+        using var listener1 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var listener2 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var con = CreateConnection(new ChainListener(listener1, listener2), wrapReader: true);
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT id, val FROM t ORDER BY id";
+
+        using var request = requestSource.StartActivity("GET /api/items", ActivityKind.Server);
+
+        // Act
+        cmd.ExecuteReader().Dispose();
+
+        // Assert
+        Assert.NotNull(request);
+        Assert.Same(request, Activity.Current);
+    }
+
+    [Fact]
     public async Task ParallelCommandsAfterSyncCommandEmitSeparateActivities()
     {
         // Arrange
@@ -382,7 +426,7 @@ public sealed class OpenTelemetryListenerTests
         Assert.Equal(ActivityStatusCode.Ok, activity.Status);
     }
 
-    private static ProfileDbConnection CreateBatchConnection(OpenTelemetryListener listener, bool failBatch)
+    private static ProfileDbConnection CreateBatchConnection(IProfileListener listener, bool failBatch)
     {
 #pragma warning disable CA2000
         return new ProfileDbConnection(listener, new FakeInnerBatchDbConnection(failBatch), new ProfilerOption { WrapDataReader = true });
@@ -426,5 +470,47 @@ public sealed class OpenTelemetryListenerTests
 
         var activity = Assert.Single(recorder.Activities);
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
+    }
+
+    [Fact]
+    public void BatchWithTwoListenersRestoresCurrentActivity()
+    {
+        // Arrange
+        using var requestSource = new ActivitySource(RequestSourceName);
+        using var recorder = new ActivityRecorder(SourceName, RequestSourceName);
+        using var listener1 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var listener2 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var con = CreateBatchConnection(new ChainListener(listener1, listener2), failBatch: false);
+        using var batch = con.CreateBatch();
+
+        using var request = requestSource.StartActivity("GET /api/items", ActivityKind.Server);
+
+        // Act
+        batch.ExecuteNonQuery();
+
+        // Assert
+        Assert.NotNull(request);
+        Assert.Same(request, Activity.Current);
+    }
+
+    [Fact]
+    public void BatchReaderWrappedWithTwoListenersRestoresCurrentActivity()
+    {
+        // Arrange
+        using var requestSource = new ActivitySource(RequestSourceName);
+        using var recorder = new ActivityRecorder(SourceName, RequestSourceName);
+        using var listener1 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var listener2 = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var con = CreateBatchConnection(new ChainListener(listener1, listener2), failBatch: false);
+        using var batch = con.CreateBatch();
+
+        using var request = requestSource.StartActivity("GET /api/items", ActivityKind.Server);
+
+        // Act
+        batch.ExecuteReader().Dispose();
+
+        // Assert
+        Assert.NotNull(request);
+        Assert.Same(request, Activity.Current);
     }
 }

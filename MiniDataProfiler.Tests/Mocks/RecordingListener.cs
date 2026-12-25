@@ -4,7 +4,7 @@ using System.Data.Common;
 
 internal sealed class RecordingListener : IProfileListener
 {
-    public object? State { get; init; }
+    public object? State { get; set; }
 
     public List<string> Events { get; } = [];
 

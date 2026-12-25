@@ -74,7 +74,7 @@ builder.Services.AddSingleton<IProfileListener>(provider =>
             OutputParameter = true
         });
 
-    return new ChainListener(loggingListener, provider.GetRequiredService<OpenTelemetryListener>());
+    return new ChainListener(provider.GetRequiredService<OpenTelemetryListener>(), loggingListener);
 });
 
 // Wrap a SQLite DbDataSource with the profiler
