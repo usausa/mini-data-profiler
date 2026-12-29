@@ -11,6 +11,8 @@ public enum EventType
     ExecuteReaderAsync,
     BatchExecuteNonQuery,
     BatchExecuteNonQueryAsync,
+    BatchExecuteScalar,
+    BatchExecuteScalarAsync,
     BatchExecuteReader,
     BatchExecuteReaderAsync
 }
@@ -28,6 +30,8 @@ public static class EventTypeExtensions
             EventType.ExecuteReaderAsync => nameof(EventType.ExecuteReaderAsync),
             EventType.BatchExecuteNonQuery => nameof(EventType.BatchExecuteNonQuery),
             EventType.BatchExecuteNonQueryAsync => nameof(EventType.BatchExecuteNonQueryAsync),
+            EventType.BatchExecuteScalar => nameof(EventType.BatchExecuteScalar),
+            EventType.BatchExecuteScalarAsync => nameof(EventType.BatchExecuteScalarAsync),
             EventType.BatchExecuteReader => nameof(EventType.BatchExecuteReader),
             EventType.BatchExecuteReaderAsync => nameof(EventType.BatchExecuteReaderAsync),
             _ => string.Empty

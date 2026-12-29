@@ -26,6 +26,10 @@ public interface IProfileListener
 
     void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state);
 
+    object? BatchScalarExecuting(in BatchProfilerExecutingContext context);
+
+    void BatchScalarExecuted(in BatchProfilerExecutedContext<object?> context, object? state);
+
     object? BatchReaderExecuting(in BatchProfilerExecutingContext context);
 
     void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state);

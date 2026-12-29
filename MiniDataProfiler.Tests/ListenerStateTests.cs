@@ -222,10 +222,11 @@ public sealed class ListenerStateTests
         // Act
         using var batch = con.CreateBatch();
         batch.ExecuteNonQuery();
+        batch.ExecuteScalar();
         batch.ExecuteReader().Dispose();
 
         // Assert
-        AssertStates(5, listener1, listener2, listener3);
+        AssertStates(7, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -240,12 +241,13 @@ public sealed class ListenerStateTests
         // Act
         await using var batch = con.CreateBatch();
         await batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await batch.ExecuteScalarAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         await using (await batch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
         {
         }
 
         // Assert
-        AssertStates(5, listener1, listener2, listener3);
+        AssertStates(7, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -260,10 +262,11 @@ public sealed class ListenerStateTests
         // Act
         using var batch = ds.CreateBatch();
         batch.ExecuteNonQuery();
+        batch.ExecuteScalar();
         batch.ExecuteReader().Dispose();
 
         // Assert
-        AssertStates(5, listener1, listener2, listener3);
+        AssertStates(7, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -278,12 +281,13 @@ public sealed class ListenerStateTests
         // Act
         await using var batch = ds.CreateBatch();
         await batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await batch.ExecuteScalarAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         await using (await batch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true))
         {
         }
 
         // Assert
-        AssertStates(5, listener1, listener2, listener3);
+        AssertStates(7, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -298,8 +302,9 @@ public sealed class ListenerStateTests
         // Act & Assert
         using var batch = con.CreateBatch();
         Assert.Throws<InvalidOperationException>(() => batch.ExecuteNonQuery());
+        Assert.Throws<InvalidOperationException>(batch.ExecuteScalar);
         Assert.Throws<InvalidOperationException>(() => batch.ExecuteReader());
-        AssertStates(4, listener1, listener2, listener3);
+        AssertStates(6, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -314,8 +319,9 @@ public sealed class ListenerStateTests
         // Act & Assert
         await using var batch = con.CreateBatch();
         await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
         await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteReaderAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
-        AssertStates(4, listener1, listener2, listener3);
+        AssertStates(6, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -330,8 +336,9 @@ public sealed class ListenerStateTests
         // Act & Assert
         using var batch = ds.CreateBatch();
         Assert.Throws<InvalidOperationException>(() => batch.ExecuteNonQuery());
+        Assert.Throws<InvalidOperationException>(batch.ExecuteScalar);
         Assert.Throws<InvalidOperationException>(() => batch.ExecuteReader());
-        AssertStates(4, listener1, listener2, listener3);
+        AssertStates(6, listener1, listener2, listener3);
     }
 
     [Fact]
@@ -346,8 +353,9 @@ public sealed class ListenerStateTests
         // Act & Assert
         await using var batch = ds.CreateBatch();
         await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
         await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteReaderAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
-        AssertStates(4, listener1, listener2, listener3);
+        AssertStates(6, listener1, listener2, listener3);
     }
 
     //--------------------------------------------------------------------------------
@@ -497,6 +505,59 @@ public sealed class ListenerStateTests
         // Assert
         Assert.Equal(["reader1", "reader1", "batch1", "batch1", "reader1"], listener1.States);
         Assert.Equal(["reader2", "reader2", "batch2", "batch2", "reader2"], listener2.States);
+    }
+
+    private static PendingConnection CreatePendingConnection(Task pending) => new(pending);
+
+    [Fact]
+    public async Task ConcurrentCommandsKeepOwnState()
+    {
+        // Arrange
+        var listener1 = new RecordingListener { State = "first1" };
+        var listener2 = new RecordingListener { State = "first2" };
+        var pending1 = new TaskCompletionSource();
+        var pending2 = new TaskCompletionSource();
+        await using var inner1 = CreatePendingConnection(pending1.Task);
+        await using var inner2 = CreatePendingConnection(pending2.Task);
+        await using var con1 = CreateConnection(inner1, listener1, listener2);
+        await using var con2 = CreateConnection(inner2, listener1, listener2);
+        await using var cmd1 = con1.CreateCommand();
+        await using var cmd2 = con2.CreateCommand();
+
+        // Act
+        var task1 = cmd1.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        listener1.State = "second1";
+        listener2.State = "second2";
+        var task2 = cmd2.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        pending2.SetResult();
+        await task2.ConfigureAwait(true);
+        pending1.SetResult();
+        await task1.ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(["second1", "second1", "first1", "first1"], listener1.States);
+        Assert.Equal(["second2", "second2", "first2", "first2"], listener2.States);
+    }
+
+    [Fact]
+    public async Task ConcurrentReadersKeepOwnState()
+    {
+        // Arrange
+        var token = TestContext.Current.CancellationToken;
+        var listener = new RecordingListener { State = "first" };
+        await using var con = CreateConnection(listener);
+        await using var cmd1 = con.CreateCommand();
+        await using var cmd2 = con.CreateCommand();
+
+        // Act
+        var reader1 = await cmd1.ExecuteReaderAsync(token).ConfigureAwait(true);
+        listener.State = "second";
+        var reader2 = await cmd2.ExecuteReaderAsync(token).ConfigureAwait(true);
+        await reader1.DisposeAsync().ConfigureAwait(true);
+        await reader2.DisposeAsync().ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(["first", "first", "second", "second", "first", "second"], listener.States);
     }
 
     //--------------------------------------------------------------------------------

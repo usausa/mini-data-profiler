@@ -22,6 +22,10 @@ internal sealed class DisposeRecordingDbConnection : DbConnection
 
     public override bool CanCreateBatch => true;
 
+    public DbCommand? LastCommand { get; private set; }
+
+    public DbBatch? LastBatch { get; private set; }
+
     public DisposeRecordingDbConnection(List<string> calls)
     {
         this.calls = calls;
@@ -64,9 +68,9 @@ internal sealed class DisposeRecordingDbConnection : DbConnection
     }
 
     protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
-        new DisposeRecordingDbTransaction(calls);
+        new DisposeRecordingDbTransaction(calls, isolationLevel);
 
-    protected override DbCommand CreateDbCommand() => new DisposeRecordingDbCommand(calls);
+    protected override DbCommand CreateDbCommand() => LastCommand = new DisposeRecordingDbCommand(calls);
 
-    protected override DbBatch CreateDbBatch() => new DisposeRecordingDbBatch(calls);
+    protected override DbBatch CreateDbBatch() => LastBatch = new DisposeRecordingDbBatch(calls);
 }

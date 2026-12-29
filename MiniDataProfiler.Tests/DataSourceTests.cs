@@ -1,5 +1,7 @@
 namespace MiniDataProfiler;
 
+using System.Data.Common;
+
 using Microsoft.Data.Sqlite;
 
 public sealed class DataSourceTests
@@ -182,5 +184,84 @@ public sealed class DataSourceTests
         Assert.Equal("async", result);
         Assert.Contains(nameof(IProfileListener.ScalarExecuting), listener.Events);
         Assert.Contains(nameof(IProfileListener.ScalarExecuted), listener.Events);
+    }
+
+    //--------------------------------------------------------------------------------
+    // Batch
+    //--------------------------------------------------------------------------------
+
+    private static DbDataSource CreateInnerDataSource(bool failBatch) =>
+        failBatch ? new FailDbDataSource() : new DisposeRecordingDbDataSource([]);
+
+    private static ProfileDbDataSource CreateBatchDataSource(IProfileListener listener, DbDataSource inner) => new(listener, inner);
+
+    [Fact]
+    public void DataSourceBatchScalarSyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerDataSource(failBatch: false);
+        using var ds = CreateBatchDataSource(listener, inner);
+        using var batch = ds.CreateBatch();
+
+        // Act
+        var result = batch.ExecuteScalar();
+
+        // Assert
+        Assert.Equal(1L, result);
+        Assert.Equal(1L, listener.LastScalarResult);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchScalarExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalar, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task DataSourceBatchScalarAsyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerDataSource(failBatch: false);
+        await using var ds = CreateBatchDataSource(listener, inner);
+        await using var batch = ds.CreateBatch();
+
+        // Act
+        var result = await batch.ExecuteScalarAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(1L, result);
+        Assert.Equal(1L, listener.LastScalarResult);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchScalarExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalarAsync, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public void DataSourceBatchScalarFailedSyncEvents()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerDataSource(failBatch: true);
+        using var ds = CreateBatchDataSource(listener, inner);
+        using var batch = ds.CreateBatch();
+
+        // Act & Assert
+        var ex = Assert.Throws<InvalidOperationException>(batch.ExecuteScalar);
+        Assert.Same(ex, listener.LastFailedException);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalar, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task DataSourceBatchScalarFailedAsyncEvents()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerDataSource(failBatch: true);
+        await using var ds = CreateBatchDataSource(listener, inner);
+        await using var batch = ds.CreateBatch();
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        Assert.Same(ex, listener.LastFailedException);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalarAsync, 3), listener.EventTypes);
     }
 }

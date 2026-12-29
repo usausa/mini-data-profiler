@@ -61,12 +61,14 @@ internal sealed class DisposeRecordingDbCommand : DbCommand
 
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => new DisposeRecordingDbDataReader(calls);
 
-    public override void Cancel()
-    {
-    }
+    public override void Cancel() => Record("Command.Cancel");
 
-    public override void Prepare()
+    public override void Prepare() => Record("Command.Prepare");
+
+    public override Task PrepareAsync(CancellationToken cancellationToken = default)
     {
+        Record("Command.PrepareAsync");
+        return Task.CompletedTask;
     }
 
     protected override DbParameter CreateDbParameter() => throw new NotSupportedException();

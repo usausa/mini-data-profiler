@@ -105,6 +105,21 @@ public sealed class GuardTests
     }
 
     [Fact]
+    public void ThrowingListenerBatchScalarSyncSucceedsAndReturnsCorrectResult()
+    {
+        // Arrange
+        using var inner = new FakeInnerBatchDbConnection();
+        using var con = new ProfileDbConnection(new ThrowingListener(), inner);
+
+        // Act
+        using var batch = con.CreateBatch();
+        var result = batch.ExecuteScalar();
+
+        // Assert
+        Assert.Equal(1L, result);
+    }
+
+    [Fact]
     public void ThrowingListenerFailedSqlThrowsSqliteExceptionNotInvalidOperationException()
     {
         // Arrange

@@ -176,6 +176,35 @@ internal sealed class RootListener : IProfileListener
 #pragma warning restore CA1031
     }
 
+    public object? BatchScalarExecuting(in BatchProfilerExecutingContext context)
+    {
+#pragma warning disable CA1031
+        try
+        {
+            return listener.BatchScalarExecuting(in context);
+        }
+        catch (Exception ex)
+        {
+            ReportError(nameof(BatchScalarExecuting), ex);
+            return null;
+        }
+#pragma warning restore CA1031
+    }
+
+    public void BatchScalarExecuted(in BatchProfilerExecutedContext<object?> context, object? state)
+    {
+#pragma warning disable CA1031
+        try
+        {
+            listener.BatchScalarExecuted(in context, state);
+        }
+        catch (Exception ex)
+        {
+            ReportError(nameof(BatchScalarExecuted), ex);
+        }
+#pragma warning restore CA1031
+    }
+
     public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
     {
 #pragma warning disable CA1031

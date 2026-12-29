@@ -15,7 +15,7 @@ public sealed class ChainListener : IProfileListener
 
     public ChainListener(params IProfileListener[] listeners)
     {
-        this.listeners = listeners;
+        this.listeners = [.. listeners];
     }
 
     public ChainListener(IEnumerable<IProfileListener> listeners)
@@ -311,6 +311,47 @@ public sealed class ChainListener : IProfileListener
             catch (Exception ex)
             {
                 ReportError(listeners[i], nameof(BatchNonQueryExecuted), ex);
+            }
+#pragma warning restore CA1031
+        }
+    }
+
+    public object? BatchScalarExecuting(in BatchProfilerExecutingContext context)
+    {
+        object? states = null;
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                var state = listeners[i].BatchScalarExecuting(in context);
+                if (state is not null)
+                {
+                    states = AddState(states, i, state);
+                }
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(BatchScalarExecuting), ex);
+            }
+#pragma warning restore CA1031
+        }
+
+        return states;
+    }
+
+    public void BatchScalarExecuted(in BatchProfilerExecutedContext<object?> context, object? state)
+    {
+        for (var i = 0; i < listeners.Length; i++)
+        {
+#pragma warning disable CA1031
+            try
+            {
+                listeners[i].BatchScalarExecuted(in context, GetState(state, i));
+            }
+            catch (Exception ex)
+            {
+                ReportError(listeners[i], nameof(BatchScalarExecuted), ex);
             }
 #pragma warning restore CA1031
         }

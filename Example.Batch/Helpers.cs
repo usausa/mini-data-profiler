@@ -24,6 +24,14 @@ internal sealed class RecordingListener : IProfileListener
 
     public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state) => Events.Add(nameof(BatchNonQueryExecuted));
 
+    public object? BatchScalarExecuting(in BatchProfilerExecutingContext context)
+    {
+        Events.Add(nameof(BatchScalarExecuting));
+        return null;
+    }
+
+    public void BatchScalarExecuted(in BatchProfilerExecutedContext<object?> context, object? state) => Events.Add(nameof(BatchScalarExecuted));
+
     public object? BatchReaderExecuting(in BatchProfilerExecutingContext context)
     {
         Events.Add(nameof(BatchReaderExecuting));

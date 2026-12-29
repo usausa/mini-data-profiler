@@ -8,12 +8,14 @@ internal sealed class ActivityRecorder : IDisposable
 
     public List<Activity> Activities { get; } = [];
 
+    public ActivitySamplingResult SamplingResult { get; set; } = ActivitySamplingResult.AllDataAndRecorded;
+
     public ActivityRecorder(params string[] sourceNames)
     {
         listener = new ActivityListener
         {
             ShouldListenTo = source => Array.IndexOf(sourceNames, source.Name) >= 0,
-            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => SamplingResult,
             ActivityStopped = activity => Activities.Add(activity)
         };
 

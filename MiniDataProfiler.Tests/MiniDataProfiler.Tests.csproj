@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MiniDataProfiler\MiniDataProfiler.csproj" />
+    <ProjectReference Include="..\MiniDataProfiler.Listener.Logging\MiniDataProfiler.Listener.Logging.csproj" />
     <ProjectReference Include="..\MiniDataProfiler.Listener.OpenTelemetry\MiniDataProfiler.Listener.OpenTelemetry.csproj" />
   </ItemGroup>
 

@@ -4,9 +4,11 @@ using System.Data.Common;
 
 internal sealed class FakeDbDataReader : DbDataReader
 {
+    private int rows;
+
     public override int FieldCount => 0;
 
-    public override int RecordsAffected => 0;
+    public override int RecordsAffected { get; }
 
     public override bool HasRows => false;
 
@@ -14,7 +16,13 @@ internal sealed class FakeDbDataReader : DbDataReader
 
     public override int Depth => 0;
 
-    public override bool Read() => false;
+    public FakeDbDataReader(int recordsAffected = 0, int rows = 0)
+    {
+        RecordsAffected = recordsAffected;
+        this.rows = rows;
+    }
+
+    public override bool Read() => rows-- > 0;
 
     public override bool NextResult() => false;
 

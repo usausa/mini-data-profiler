@@ -1,232 +1,10 @@
 namespace MiniDataProfiler;
 
-using Microsoft.Data.Sqlite;
-
 public sealed class BatchTests
 {
-    private static bool SqliteCanCreateBatch()
-    {
-#pragma warning disable CA2000
-        using var con = new SqliteConnection("Data Source=:memory:");
-        return con.CanCreateBatch;
-#pragma warning restore CA2000
-    }
+    private static FakeInnerBatchDbConnection CreateInnerConnection(bool failBatch) => new(failBatch);
 
-    private static ProfileDbConnection CreateConnection(IProfileListener listener)
-    {
-#pragma warning disable CA2000
-        var sqlite = new SqliteConnection("Data Source=:memory:");
-        var con = new ProfileDbConnection(listener, sqlite);
-#pragma warning restore CA2000
-        con.Open();
-
-        using var cmd = con.CreateCommand();
-        cmd.CommandText = "CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT)";
-        cmd.ExecuteNonQuery();
-
-        using var ins = con.CreateCommand();
-        ins.CommandText = "INSERT INTO t VALUES (1, 'hello')";
-        ins.ExecuteNonQuery();
-
-        return con;
-    }
-
-    [Fact]
-    public void BatchNonQuerySyncEventsAndResult()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-        using var con = CreateConnection(listener);
-
-        listener.Events.Clear();
-
-        // Act
-        using var batch = con.CreateBatch();
-        var batchCmd = batch.CreateBatchCommand();
-        batchCmd.CommandText = "INSERT INTO t VALUES (2, 'world')";
-        batch.BatchCommands.Add(batchCmd);
-
-        var result = batch.ExecuteNonQuery();
-
-        // Assert
-        Assert.Equal(1, result);
-        Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchNonQueryExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
-        Assert.True(listener.LastExecutedDuration >= TimeSpan.Zero);
-    }
-
-    [Fact]
-    public async Task BatchNonQueryAsyncEventsAndResult()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-        await using var con = CreateConnection(listener);
-
-        listener.Events.Clear();
-
-        // Act
-        await using var batch = con.CreateBatch();
-        var batchCmd = batch.CreateBatchCommand();
-        batchCmd.CommandText = "INSERT INTO t VALUES (3, 'async')";
-        batch.BatchCommands.Add(batchCmd);
-
-        var result = await batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-
-        // Assert
-        Assert.Equal(1, result);
-        Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchNonQueryExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
-        Assert.True(listener.LastExecutedDuration >= TimeSpan.Zero);
-    }
-
-    [Fact]
-    public void BatchReaderSyncEventsAndResult()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-        using var con = CreateConnection(listener);
-
-        listener.Events.Clear();
-
-        // Act
-        using var batch = con.CreateBatch();
-        var batchCmd = batch.CreateBatchCommand();
-        batchCmd.CommandText = "SELECT id, val FROM t WHERE id = 1";
-        batch.BatchCommands.Add(batchCmd);
-
-        using var reader = batch.ExecuteReader();
-
-        // Assert
-        Assert.True(reader.Read());
-        Assert.Equal(1L, reader.GetInt64(0));
-        Assert.Equal("hello", reader.GetString(1));
-        Assert.Equal([nameof(IProfileListener.BatchReaderExecuting), nameof(IProfileListener.BatchReaderExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
-        Assert.True(listener.LastExecutedDuration >= TimeSpan.Zero);
-    }
-
-    [Fact]
-    public async Task BatchReaderAsyncEventsAndResult()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-        await using var con = CreateConnection(listener);
-
-        listener.Events.Clear();
-
-        // Act
-        await using var batch = con.CreateBatch();
-        var batchCmd = batch.CreateBatchCommand();
-        batchCmd.CommandText = "SELECT id, val FROM t WHERE id = 1";
-        batch.BatchCommands.Add(batchCmd);
-
-#pragma warning disable CA2007
-        await using var reader = await batch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
-#pragma warning restore CA2007
-
-        // Assert
-        Assert.True(await reader.ReadAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
-        Assert.Equal(1L, reader.GetInt64(0));
-        Assert.Equal("hello", reader.GetString(1));
-        Assert.Equal([nameof(IProfileListener.BatchReaderExecuting), nameof(IProfileListener.BatchReaderExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
-        Assert.True(listener.LastExecutedDuration >= TimeSpan.Zero);
-    }
-
-    [Fact]
-    public void BatchReaderWrappedFiresBatchReaderFinishedAfterDispose()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-#pragma warning disable CA2000
-        var sqlite = new SqliteConnection("Data Source=:memory:");
-#pragma warning restore CA2000
-        using var con = new ProfileDbConnection(listener, sqlite, new ProfilerOption { WrapDataReader = true });
-        con.Open();
-
-        using var setup = con.CreateCommand();
-        setup.CommandText = "CREATE TABLE t (id INTEGER PRIMARY KEY, val TEXT); INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c')";
-        setup.ExecuteNonQuery();
-
-        listener.Events.Clear();
-
-        // Act
-        using (var batch = con.CreateBatch())
-        {
-            var batchCmd = batch.CreateBatchCommand();
-            batchCmd.CommandText = "SELECT id, val FROM t ORDER BY id";
-            batch.BatchCommands.Add(batchCmd);
-
-            using var reader = batch.ExecuteReader();
-            var count = 0;
-            while (reader.Read())
-            {
-                count++;
-            }
-
-            Assert.Equal(3, count);
-
-            // BatchReaderFinished must not fire until the reader is disposed
-            Assert.DoesNotContain(nameof(IProfileListener.BatchReaderFinished), listener.Events);
-        }
-
-        // Assert
-        Assert.Contains(nameof(IProfileListener.BatchReaderFinished), listener.Events);
-        Assert.Equal(3, listener.LastRecordsRead);
-        Assert.Equal(EventType.BatchExecuteReader, listener.LastReaderFinishedEventType);
-    }
-
-    [Fact]
-    public void BatchNonQueryFailedEventsAndDuration()
-    {
-        if (!SqliteCanCreateBatch())
-        {
-            return;
-        }
-
-        // Arrange
-        var listener = new RecordingListener();
-        using var con = CreateConnection(listener);
-
-        listener.Events.Clear();
-
-        // Act
-        using var batch = con.CreateBatch();
-        var batchCmd = batch.CreateBatchCommand();
-        batchCmd.CommandText = "INVALID SQL";
-        batch.BatchCommands.Add(batchCmd);
-
-        // Assert
-        Assert.Throws<SqliteException>(() => batch.ExecuteNonQuery());
-        Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
-        Assert.True(listener.LastFailedDuration >= TimeSpan.Zero);
-        Assert.IsType<SqliteException>(listener.LastFailedException);
-    }
-
-    //--------------------------------------------------------------------------------
-    // Fake batch
-    //--------------------------------------------------------------------------------
+    private static ProfileDbConnection CreateFakeConnection(IProfileListener listener, FakeInnerBatchDbConnection inner) => new(listener, inner);
 
     [Fact]
     public void FakeBatchNonQuerySyncEventsAndResult()
@@ -279,5 +57,188 @@ public sealed class BatchTests
         Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
         Assert.True(listener.LastFailedDuration >= TimeSpan.Zero);
         Assert.IsType<InvalidOperationException>(listener.LastFailedException);
+    }
+
+    [Fact]
+    public void FakeBatchScalarSyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerConnection(failBatch: false);
+        using var con = CreateFakeConnection(listener, inner);
+        using var batch = con.CreateBatch();
+
+        // Act
+        var result = batch.ExecuteScalar();
+
+        // Assert
+        Assert.Equal(1L, result);
+        Assert.Equal(1L, listener.LastScalarResult);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchScalarExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalar, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task FakeBatchScalarAsyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerConnection(failBatch: false);
+        await using var con = CreateFakeConnection(listener, inner);
+        await using var batch = con.CreateBatch();
+
+        // Act
+        var result = await batch.ExecuteScalarAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(1L, result);
+        Assert.Equal(1L, listener.LastScalarResult);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchScalarExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalarAsync, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public void FakeBatchScalarFailedSyncEvents()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerConnection(failBatch: true);
+        using var con = CreateFakeConnection(listener, inner);
+        using var batch = con.CreateBatch();
+
+        // Act & Assert
+        var ex = Assert.Throws<InvalidOperationException>(batch.ExecuteScalar);
+        Assert.Same(ex, listener.LastFailedException);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalar, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task FakeBatchScalarFailedAsyncEvents()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerConnection(failBatch: true);
+        await using var con = CreateFakeConnection(listener, inner);
+        await using var batch = con.CreateBatch();
+
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ConfigureAwait(true);
+        Assert.Same(ex, listener.LastFailedException);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchFailed), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteScalarAsync, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task FakeBatchNonQueryAsyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerConnection(failBatch: false);
+        await using var con = CreateFakeConnection(listener, inner);
+        await using var batch = con.CreateBatch();
+
+        // Act
+        var result = await batch.ExecuteNonQueryAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(1, result);
+        Assert.Equal(1, listener.LastNonQueryResult);
+        Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchNonQueryExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteNonQueryAsync, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public void FakeBatchReaderSyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerConnection(failBatch: false);
+        using var con = CreateFakeConnection(listener, inner);
+        using var batch = con.CreateBatch();
+
+        // Act
+        using (var reader = batch.ExecuteReader())
+        {
+            Assert.IsType<FakeDbDataReader>(reader);
+        }
+
+        // Assert
+        Assert.Equal([nameof(IProfileListener.BatchReaderExecuting), nameof(IProfileListener.BatchReaderExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteReader, 3), listener.EventTypes);
+    }
+
+    [Fact]
+    public async Task FakeBatchReaderAsyncEventsAndResult()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerConnection(failBatch: false);
+        await using var con = CreateFakeConnection(listener, inner);
+        await using var batch = con.CreateBatch();
+
+        // Act
+        var reader = await batch.ExecuteReaderAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await reader.DisposeAsync().ConfigureAwait(true);
+
+        // Assert
+        Assert.IsType<FakeDbDataReader>(reader);
+        Assert.Equal([nameof(IProfileListener.BatchReaderExecuting), nameof(IProfileListener.BatchReaderExecuted), nameof(IProfileListener.BatchFinally)], listener.Events);
+        Assert.Equal(Enumerable.Repeat(EventType.BatchExecuteReaderAsync, 3), listener.EventTypes);
+    }
+
+    private static ProfileDbConnection CreateWrapReaderConnection(IProfileListener listener, FakeInnerBatchDbConnection inner) =>
+        new(listener, inner, new ProfilerOption { WrapDataReader = true });
+
+    [Fact]
+    public void FakeBatchReaderWrappedSyncFiresReaderFinishedAfterDispose()
+    {
+        // Arrange
+        var listener = new RecordingListener();
+        using var inner = CreateInnerConnection(failBatch: false);
+        using var con = CreateWrapReaderConnection(listener, inner);
+        using var batch = con.CreateBatch();
+        ((FakeDbBatch)((ProfileDbBatch)batch).InnerBatch).Rows = 3;
+
+        // Act
+        using (var reader = batch.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+            }
+
+            Assert.DoesNotContain(nameof(IProfileListener.BatchReaderFinished), listener.Events);
+        }
+
+        // Assert
+        Assert.Equal(nameof(IProfileListener.BatchReaderFinished), listener.Events[^1]);
+        Assert.Equal(3, listener.LastRecordsRead);
+        Assert.Equal(EventType.BatchExecuteReader, listener.LastReaderFinishedEventType);
+    }
+
+    [Fact]
+    public async Task FakeBatchReaderWrappedAsyncFiresReaderFinishedAfterDispose()
+    {
+        // Arrange
+        var token = TestContext.Current.CancellationToken;
+        var listener = new RecordingListener();
+        await using var inner = CreateInnerConnection(failBatch: false);
+        await using var con = CreateWrapReaderConnection(listener, inner);
+        await using var batch = con.CreateBatch();
+        ((FakeDbBatch)((ProfileDbBatch)batch).InnerBatch).Rows = 3;
+
+        // Act
+        var reader = await batch.ExecuteReaderAsync(token).ConfigureAwait(true);
+        while (await reader.ReadAsync(token).ConfigureAwait(true))
+        {
+        }
+
+        Assert.DoesNotContain(nameof(IProfileListener.BatchReaderFinished), listener.Events);
+        await reader.DisposeAsync().ConfigureAwait(true);
+
+        // Assert
+        Assert.Equal(nameof(IProfileListener.BatchReaderFinished), listener.Events[^1]);
+        Assert.Equal(3, listener.LastRecordsRead);
+        Assert.Equal(EventType.BatchExecuteReaderAsync, listener.LastReaderFinishedEventType);
     }
 }

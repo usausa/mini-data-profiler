@@ -6,11 +6,18 @@ internal sealed class DisposeRecordingDbDataSource : DbDataSource
 {
     private readonly List<string> calls;
 
+    private readonly DbConnection? commandConnection;
+
     public override string ConnectionString => string.Empty;
 
-    public DisposeRecordingDbDataSource(List<string> calls)
+    public DbCommand? LastCommand { get; private set; }
+
+    public DbBatch? LastBatch { get; private set; }
+
+    public DisposeRecordingDbDataSource(List<string> calls, DbConnection? commandConnection = null)
     {
         this.calls = calls;
+        this.commandConnection = commandConnection;
     }
 
     protected override void Dispose(bool disposing)
@@ -27,7 +34,9 @@ internal sealed class DisposeRecordingDbDataSource : DbDataSource
 
     protected override DbConnection CreateDbConnection() => new DisposeRecordingDbConnection(calls);
 
-    protected override DbCommand CreateDbCommand(string? commandText = null) => new DisposeRecordingDbCommand(calls);
+    protected override DbCommand CreateDbCommand(string? commandText = null) =>
+        LastCommand = new DisposeRecordingDbCommand(calls) { Connection = commandConnection };
 
-    protected override DbBatch CreateDbBatch() => new DisposeRecordingDbBatch(calls);
+    protected override DbBatch CreateDbBatch() =>
+        LastBatch = new DisposeRecordingDbBatch(calls) { Connection = commandConnection };
 }

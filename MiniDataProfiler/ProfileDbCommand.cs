@@ -6,11 +6,9 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 // ReSharper disable ReplaceWithFieldKeyword
-internal sealed class ProfileDbCommand : DbCommand
+public sealed class ProfileDbCommand : DbCommand
 {
     private readonly IProfileListener listener;
-
-    private readonly DbCommand cmd;
 
     private readonly bool wrapReader;
 
@@ -18,25 +16,27 @@ internal sealed class ProfileDbCommand : DbCommand
 
     private DbTransaction? tx;
 
+    public DbCommand InnerCommand { get; }
+
     [AllowNull]
 #pragma warning disable CA2100
     public override string CommandText
     {
-        get => cmd.CommandText;
-        set => cmd.CommandText = value;
+        get => InnerCommand.CommandText;
+        set => InnerCommand.CommandText = value;
     }
 #pragma warning restore CA2100
 
     public override int CommandTimeout
     {
-        get => cmd.CommandTimeout;
-        set => cmd.CommandTimeout = value;
+        get => InnerCommand.CommandTimeout;
+        set => InnerCommand.CommandTimeout = value;
     }
 
     public override CommandType CommandType
     {
-        get => cmd.CommandType;
-        set => cmd.CommandType = value;
+        get => InnerCommand.CommandType;
+        set => InnerCommand.CommandType = value;
     }
 
     protected override DbConnection? DbConnection
@@ -45,22 +45,22 @@ internal sealed class ProfileDbCommand : DbCommand
         set
         {
             con = value;
-            cmd.Connection = value is ProfileDbConnection wrapped ? wrapped.InnerConnection : value;
+            InnerCommand.Connection = value is ProfileDbConnection wrapped ? wrapped.InnerConnection : value;
         }
     }
 
-    protected override DbParameterCollection DbParameterCollection => cmd.Parameters;
+    protected override DbParameterCollection DbParameterCollection => InnerCommand.Parameters;
 
     public override bool DesignTimeVisible
     {
-        get => cmd.DesignTimeVisible;
-        set => cmd.DesignTimeVisible = value;
+        get => InnerCommand.DesignTimeVisible;
+        set => InnerCommand.DesignTimeVisible = value;
     }
 
     public override UpdateRowSource UpdatedRowSource
     {
-        get => cmd.UpdatedRowSource;
-        set => cmd.UpdatedRowSource = value;
+        get => InnerCommand.UpdatedRowSource;
+        set => InnerCommand.UpdatedRowSource = value;
     }
 
     // ReSharper disable once ConvertToAutoProperty
@@ -70,25 +70,28 @@ internal sealed class ProfileDbCommand : DbCommand
         set
         {
             tx = value;
-            cmd.Transaction = value is ProfileDbTransaction wrapped ? wrapped.InnerTransaction : value;
+            InnerCommand.Transaction = value is ProfileDbTransaction wrapped ? wrapped.InnerTransaction : value;
         }
     }
 
-    public ProfileDbCommand(IProfileListener listener, ProfileDbConnection con, DbCommand cmd, bool wrapReader)
+    internal ProfileDbCommand(IProfileListener listener, ProfileDbConnection? con, DbCommand cmd, bool wrapReader)
     {
         this.listener = listener;
         this.con = con;
-        this.cmd = cmd;
+        InnerCommand = cmd;
         this.wrapReader = wrapReader;
 
-        cmd.Connection = con.InnerConnection;
+        if (con is not null)
+        {
+            cmd.Connection = con.InnerConnection;
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            cmd.Dispose();
+            InnerCommand.Dispose();
         }
 
         base.Dispose(disposing);
@@ -97,7 +100,7 @@ internal sealed class ProfileDbCommand : DbCommand
 #pragma warning disable CA2215
     public override async ValueTask DisposeAsync()
     {
-        await cmd.DisposeAsync().ConfigureAwait(false);
+        await InnerCommand.DisposeAsync().ConfigureAwait(false);
         base.Dispose(true);
         GC.SuppressFinalize(this);
     }
@@ -112,7 +115,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = cmd.ExecuteNonQuery();
+            var result = InnerCommand.ExecuteNonQuery();
             var executedContext = new ProfilerExecutedContext<int>(EventType.ExecuteNonQuery, this, result, Stopwatch.GetElapsedTime(start));
             listener.NonQueryExecuted(in executedContext, state);
             return result;
@@ -137,7 +140,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            var result = await InnerCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<int>(EventType.ExecuteNonQueryAsync, this, result, Stopwatch.GetElapsedTime(start));
             listener.NonQueryExecuted(in executedContext, state);
@@ -164,7 +167,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = cmd.ExecuteScalar();
+            var result = InnerCommand.ExecuteScalar();
 
             var executedContext = new ProfilerExecutedContext<object?>(EventType.ExecuteScalar, this, result, Stopwatch.GetElapsedTime(start));
             listener.ScalarExecuted(in executedContext, state);
@@ -191,7 +194,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            var result = await InnerCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<object?>(EventType.ExecuteScalarAsync, this, result, Stopwatch.GetElapsedTime(start));
             listener.ScalarExecuted(in executedContext, state);
@@ -219,7 +222,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var hasReader = false;
         try
         {
-            var reader = cmd.ExecuteReader(behavior);
+            var reader = InnerCommand.ExecuteReader(behavior);
 
             var executedContext = new ProfilerExecutedContext<DbDataReader>(EventType.ExecuteReader, this, reader, Stopwatch.GetElapsedTime(start));
             listener.ReaderExecuted(in executedContext, state);
@@ -249,7 +252,7 @@ internal sealed class ProfileDbCommand : DbCommand
         var hasReader = false;
         try
         {
-            var reader = await cmd.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+            var reader = await InnerCommand.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
 
             var executedContext = new ProfilerExecutedContext<DbDataReader>(EventType.ExecuteReaderAsync, this, reader, Stopwatch.GetElapsedTime(start));
             listener.ReaderExecuted(in executedContext, state);
@@ -276,11 +279,11 @@ internal sealed class ProfileDbCommand : DbCommand
 
     // Operation
 
-    public override void Cancel() => cmd.Cancel();
+    public override void Cancel() => InnerCommand.Cancel();
 
-    public override void Prepare() => cmd.Prepare();
+    public override void Prepare() => InnerCommand.Prepare();
 
-    public override Task PrepareAsync(CancellationToken cancellationToken = default) => cmd.PrepareAsync(cancellationToken);
+    public override Task PrepareAsync(CancellationToken cancellationToken = default) => InnerCommand.PrepareAsync(cancellationToken);
 
-    protected override DbParameter CreateDbParameter() => cmd.CreateParameter();
+    protected override DbParameter CreateDbParameter() => InnerCommand.CreateParameter();
 }

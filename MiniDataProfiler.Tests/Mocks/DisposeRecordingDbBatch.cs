@@ -57,19 +57,19 @@ internal sealed class DisposeRecordingDbBatch : DbBatch
     protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken) =>
         Task.FromResult<DbDataReader>(new DisposeRecordingDbDataReader(calls));
 
-    public override void Cancel()
+    public override void Cancel() => Record("Batch.Cancel");
+
+    public override void Prepare() => Record("Batch.Prepare");
+
+    public override Task PrepareAsync(CancellationToken cancellationToken = default)
     {
+        Record("Batch.PrepareAsync");
+        return Task.CompletedTask;
     }
 
-    public override void Prepare()
-    {
-    }
+    public override object ExecuteScalar() => 1L;
 
-    public override Task PrepareAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public override object? ExecuteScalar() => null;
-
-    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default) => Task.FromResult<object?>(null);
+    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default) => Task.FromResult<object?>(1L);
 
     protected override DbBatchCommand CreateDbBatchCommand() => new FakeDbBatchCommand();
 }

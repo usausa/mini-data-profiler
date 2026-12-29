@@ -15,6 +15,8 @@ internal sealed class ThrowingListener : IProfileListener
     public void ReaderFinished(in ProfilerReaderFinishedContext context, object? state) => throw new InvalidOperationException("ThrowingListener");
     public object BatchNonQueryExecuting(in BatchProfilerExecutingContext context) => throw new InvalidOperationException("ThrowingListener");
     public void BatchNonQueryExecuted(in BatchProfilerExecutedContext<int> context, object? state) => throw new InvalidOperationException("ThrowingListener");
+    public object BatchScalarExecuting(in BatchProfilerExecutingContext context) => throw new InvalidOperationException("ThrowingListener");
+    public void BatchScalarExecuted(in BatchProfilerExecutedContext<object?> context, object? state) => throw new InvalidOperationException("ThrowingListener");
     public object BatchReaderExecuting(in BatchProfilerExecutingContext context) => throw new InvalidOperationException("ThrowingListener");
     public void BatchReaderExecuted(in BatchProfilerExecutedContext<DbDataReader> context, object? state) => throw new InvalidOperationException("ThrowingListener");
     public void BatchFailed(in BatchProfilerFailedContext context, object? state) => throw new InvalidOperationException("ThrowingListener");

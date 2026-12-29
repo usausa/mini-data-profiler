@@ -4,7 +4,7 @@ using System.Data.Common;
 
 using Microsoft.Data.Sqlite;
 
-internal sealed class FailDbDataSource : DbDataSource
+internal sealed class FailDbDataSource(DbBatch? batch = null) : DbDataSource
 {
     public override string ConnectionString => string.Empty;
 
@@ -12,5 +12,5 @@ internal sealed class FailDbDataSource : DbDataSource
 
     protected override DbCommand CreateDbCommand(string? commandText = null) => new SqliteCommand();
 
-    protected override DbBatch CreateDbBatch() => new FakeDbBatch(fail: true);
+    protected override DbBatch CreateDbBatch() => batch ?? new FakeDbBatch(fail: true);
 }

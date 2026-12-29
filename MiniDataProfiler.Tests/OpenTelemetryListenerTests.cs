@@ -7,11 +7,14 @@ using Microsoft.Data.Sqlite;
 
 using MiniDataProfiler.Listener.OpenTelemetry;
 
+[Collection("OpenTelemetry")]
 public sealed class OpenTelemetryListenerTests
 {
     private const string SourceName = "MiniDataProfiler.Listener.OpenTelemetry";
 
     private const string RequestSourceName = "Test.Request";
+
+    private const string MethodTag = "db.client.method";
 
     private static ProfileDbConnection CreateConnection(IProfileListener listener, bool wrapReader)
     {
@@ -54,9 +57,9 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.ExecuteReader), activity.DisplayName);
+        Assert.Equal(nameof(EventType.ExecuteReader), activity.GetTagItem(MethodTag));
         Assert.Equal("SELECT id, val FROM t ORDER BY id", activity.GetTagItem("db.query.text"));
-        Assert.Equal(3, activity.GetTagItem("db.response.rows_read"));
+        Assert.Equal(3, activity.GetTagItem("db.response.returned_rows"));
     }
 
     [Fact]
@@ -74,8 +77,8 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.ExecuteReaderAsync), activity.DisplayName);
-        Assert.Equal(3, activity.GetTagItem("db.response.rows_read"));
+        Assert.Equal(nameof(EventType.ExecuteReaderAsync), activity.GetTagItem(MethodTag));
+        Assert.Equal(3, activity.GetTagItem("db.response.returned_rows"));
     }
 
     [Fact]
@@ -99,10 +102,10 @@ public sealed class OpenTelemetryListenerTests
         Assert.Equal(2, recorder.Activities.Count);
 
         var request = Assert.Single(recorder.Activities, x => x.DisplayName == "GET /api/items");
-        var sql = Assert.Single(recorder.Activities, x => x.DisplayName == nameof(EventType.ExecuteReaderAsync));
+        var sql = Assert.Single(recorder.Activities, x => Equals(x.GetTagItem(MethodTag), nameof(EventType.ExecuteReaderAsync)));
 
         Assert.Equal(request.SpanId, sql.ParentSpanId);
-        Assert.Equal(3, sql.GetTagItem("db.response.rows_read"));
+        Assert.Equal(3, sql.GetTagItem("db.response.returned_rows"));
     }
 
     private static async Task ReadAllAsync(ProfileDbConnection con)
@@ -140,8 +143,8 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.ExecuteReader), activity.DisplayName);
-        Assert.Null(activity.GetTagItem("db.response.rows_read"));
+        Assert.Equal(nameof(EventType.ExecuteReader), activity.GetTagItem(MethodTag));
+        Assert.Null(activity.GetTagItem("db.response.returned_rows"));
     }
 
     [Fact]
@@ -169,10 +172,10 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         Assert.Equal(4, recorder.Activities.Count);
-        Assert.Equal(3, recorder.Activities.Count(x => x.DisplayName == nameof(EventType.ExecuteScalar)));
+        Assert.Equal(3, recorder.Activities.Count(x => Equals(x.GetTagItem(MethodTag), nameof(EventType.ExecuteScalar))));
 
-        var readerActivity = Assert.Single(recorder.Activities, x => x.DisplayName == nameof(EventType.ExecuteReader));
-        Assert.Equal(3, readerActivity.GetTagItem("db.response.rows_read"));
+        var readerActivity = Assert.Single(recorder.Activities, x => Equals(x.GetTagItem(MethodTag), nameof(EventType.ExecuteReader)));
+        Assert.Equal(3, readerActivity.GetTagItem("db.response.returned_rows"));
     }
 
     [Fact]
@@ -198,7 +201,7 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         Assert.Equal(2, recorder.Activities.Count);
-        Assert.All(recorder.Activities, static x => Assert.Equal(3, x.GetTagItem("db.response.rows_read")));
+        Assert.All(recorder.Activities, static x => Assert.Equal(3, x.GetTagItem("db.response.returned_rows")));
     }
 
     [Fact]
@@ -310,10 +313,10 @@ public sealed class OpenTelemetryListenerTests
         Assert.Equal(2, recorder.Activities.Count);
 
         var request = Assert.Single(recorder.Activities, x => x.DisplayName == "GET /api/items");
-        var sql = Assert.Single(recorder.Activities, x => x.DisplayName == nameof(EventType.ExecuteReader));
+        var sql = Assert.Single(recorder.Activities, x => Equals(x.GetTagItem(MethodTag), nameof(EventType.ExecuteReader)));
 
         Assert.Equal(request.SpanId, sql.ParentSpanId);
-        Assert.Equal(3, sql.GetTagItem("db.response.rows_read"));
+        Assert.Equal(3, sql.GetTagItem("db.response.returned_rows"));
     }
 
     [Fact]
@@ -357,8 +360,8 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(2, activity.GetTagItem("db.response.rows_affected"));
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(2, activity.GetTagItem("db.response.affected_rows"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
     }
 
     [Fact]
@@ -379,17 +382,17 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.ExecuteNonQuery), activity.DisplayName);
-        Assert.Equal(2, activity.GetTagItem("db.response.rows_affected"));
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(nameof(EventType.ExecuteNonQuery), activity.GetTagItem(MethodTag));
+        Assert.Equal(2, activity.GetTagItem("db.response.affected_rows"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
     }
 
     [Fact]
-    public void ScalarEmitsReturnedValue()
+    public void ScalarEmitsScalarValue()
     {
         // Arrange
         using var recorder = new ActivityRecorder(SourceName);
-        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption { UseScalarValueTag = true });
         using var con = CreateConnection(listener, wrapReader: true);
 
         recorder.Activities.Clear();
@@ -402,9 +405,9 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.ExecuteScalar), activity.DisplayName);
-        Assert.Equal(3L, activity.GetTagItem("db.response.returned_value"));
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(nameof(EventType.ExecuteScalar), activity.GetTagItem(MethodTag));
+        Assert.Equal(3L, activity.GetTagItem("db.response.scalar_value"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
     }
 
     [Fact]
@@ -421,9 +424,133 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.BatchExecuteNonQuery), activity.DisplayName);
-        Assert.Equal(1, activity.GetTagItem("db.response.rows_affected"));
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(nameof(EventType.BatchExecuteNonQuery), activity.GetTagItem(MethodTag));
+        Assert.Equal(1, activity.GetTagItem("db.response.affected_rows"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
+    }
+
+    [Fact]
+    public void BatchScalarEmitsScalarValue()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption { UseScalarValueTag = true });
+        using var con = CreateBatchConnection(listener, failBatch: false);
+        using var batch = con.CreateBatch();
+
+        // Act
+        batch.ExecuteScalar();
+
+        // Assert
+        var activity = Assert.Single(recorder.Activities);
+        Assert.Equal(nameof(EventType.BatchExecuteScalar), activity.GetTagItem(MethodTag));
+        Assert.Equal(1L, activity.GetTagItem("db.response.scalar_value"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
+    }
+
+    [Fact]
+    public void BatchScalarDoesNotEmitScalarValueWhenDisabled()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption { UseScalarValueTag = false });
+        using var con = CreateBatchConnection(listener, failBatch: false);
+        using var batch = con.CreateBatch();
+
+        // Act
+        batch.ExecuteScalar();
+
+        // Assert
+        var activity = Assert.Single(recorder.Activities);
+        Assert.Equal(nameof(EventType.BatchExecuteScalar), activity.GetTagItem(MethodTag));
+        Assert.Null(activity.GetTagItem("db.response.scalar_value"));
+    }
+
+    [Fact]
+    public void ScalarEmitsParameterAndScalarValueByDefault()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption());
+        using var con = CreateConnection(listener, wrapReader: true);
+
+        recorder.Activities.Clear();
+
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT val FROM t WHERE id = @id";
+        cmd.Parameters.Add(new SqliteParameter("@id", 1L));
+
+        // Act
+        var result = cmd.ExecuteScalar();
+
+        // Assert
+        Assert.Equal("v1", result);
+        var activity = Assert.Single(recorder.Activities);
+        Assert.Equal("SELECT val FROM t WHERE id = @id", activity.GetTagItem("db.query.text"));
+        Assert.Equal("1", activity.GetTagItem("db.query.parameter.@id"));
+        Assert.Equal("v1", activity.GetTagItem("db.response.scalar_value"));
+    }
+
+    [Fact]
+    public void ScalarDoesNotEmitParameterAndScalarValueWhenDisabled()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+        using var listener = new OpenTelemetryListener(new OpenTelemetryListenerOption { UseParameterTag = false, UseScalarValueTag = false });
+        using var con = CreateConnection(listener, wrapReader: true);
+
+        recorder.Activities.Clear();
+
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT val FROM t WHERE id = @id";
+        cmd.Parameters.Add(new SqliteParameter("@id", 1L));
+
+        // Act
+        var result = cmd.ExecuteScalar();
+
+        // Assert
+        Assert.Equal("v1", result);
+        var activity = Assert.Single(recorder.Activities);
+        Assert.Equal("SELECT val FROM t WHERE id = @id", activity.GetTagItem("db.query.text"));
+        Assert.DoesNotContain(activity.TagObjects, static x => x.Key.StartsWith("db.query.parameter", StringComparison.Ordinal));
+        Assert.Null(activity.GetTagItem("db.response.scalar_value"));
+    }
+
+    [Fact]
+    public void ParameterTagIsCultureInvariant()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+
+        // Act
+        using var culture = new CultureScope("de-DE");
+        ExecuteWithSampleParameters(new OpenTelemetryListenerOption { UseParameterTag = true });
+
+        // Assert
+        Assert.Equal(SampleParameters.ExpectedTags, Assert.Single(recorder.Activities).TagObjects.Where(static x => x.Key.StartsWith("db.query.parameter", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ParameterTagUsesValueSelector()
+    {
+        // Arrange
+        using var recorder = new ActivityRecorder(SourceName);
+
+        // Act
+        ExecuteWithSampleParameters(new OpenTelemetryListenerOption { UseParameterTag = true, ParameterValueSelector = SampleParameters.MaskExceptText });
+
+        // Assert
+        Assert.Equal(SampleParameters.ExpectedMaskedTags, Assert.Single(recorder.Activities).TagObjects.Where(static x => x.Key.StartsWith("db.query.parameter", StringComparison.Ordinal)));
+    }
+
+    private static void ExecuteWithSampleParameters(OpenTelemetryListenerOption option)
+    {
+        using var listener = new OpenTelemetryListener(option);
+        using var cmd = new SqliteCommand();
+        SampleParameters.AddTo(cmd);
+
+        var state = listener.NonQueryExecuting(new ProfilerExecutingContext(EventType.ExecuteNonQuery, cmd));
+        listener.CommandFinally(new ProfilerFinallyContext(EventType.ExecuteNonQuery, cmd), state);
     }
 
     private static ProfileDbConnection CreateBatchConnection(IProfileListener listener, bool failBatch)
@@ -450,10 +577,10 @@ public sealed class OpenTelemetryListenerTests
 
         // Assert
         var activity = Assert.Single(recorder.Activities);
-        Assert.Equal(nameof(EventType.BatchExecuteReader), activity.DisplayName);
-        Assert.Equal(0, activity.GetTagItem("db.response.rows_affected"));
-        Assert.Equal(0, activity.GetTagItem("db.response.rows_read"));
-        Assert.Equal(ActivityStatusCode.Ok, activity.Status);
+        Assert.Equal(nameof(EventType.BatchExecuteReader), activity.GetTagItem(MethodTag));
+        Assert.Equal(0, activity.GetTagItem("db.response.affected_rows"));
+        Assert.Equal(0, activity.GetTagItem("db.response.returned_rows"));
+        Assert.Equal(ActivityStatusCode.Unset, activity.Status);
     }
 
     [Fact]

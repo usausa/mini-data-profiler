@@ -29,11 +29,11 @@ public static class DataEndpoints
             .WithSummary("Count items")
             .WithDescription("ExecuteScalar (SELECT COUNT(*)).");
 
-        // DbDataSource command path (ProfileDbDataSourceCommand)
+        // DbDataSource command path (ProfileDbCommand)
         group.MapGet("/via-datasource", async (DataRepository repository, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await repository.QueryViaDataSourceCommandAsync(cancellationToken)))
             .WithSummary("List items via DbDataSource")
-            .WithDescription("Executes through ProfileDbDataSource.CreateCommand (ProfileDbDataSourceCommand).");
+            .WithDescription("Executes through ProfileDbDataSource.CreateCommand (ProfileDbCommand).");
 
         // CommandFailed (invalid SQL)
         group.MapGet("/error", async (DataRepository repository, CancellationToken cancellationToken) =>

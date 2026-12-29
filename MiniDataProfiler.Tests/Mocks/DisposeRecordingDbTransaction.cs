@@ -11,11 +11,12 @@ internal sealed class DisposeRecordingDbTransaction : DbTransaction
 
     protected override DbConnection? DbConnection => null;
 
-    public override IsolationLevel IsolationLevel => IsolationLevel.Unspecified;
+    public override IsolationLevel IsolationLevel { get; }
 
-    public DisposeRecordingDbTransaction(List<string> calls)
+    public DisposeRecordingDbTransaction(List<string> calls, IsolationLevel isolationLevel = IsolationLevel.Unspecified)
     {
         this.calls = calls;
+        IsolationLevel = isolationLevel;
     }
 
     private void Record(string name)

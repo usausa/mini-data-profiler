@@ -52,12 +52,12 @@ public sealed class ProfileDbDataSource : DbDataSource
     protected override DbCommand CreateDbCommand(string? commandText = null)
     {
         var cmd = dataSource.CreateCommand(commandText);
-        return new ProfileDbDataSourceCommand(listener, cmd, wrapReader);
+        return new ProfileDbCommand(listener, null, cmd, wrapReader);
     }
 
     protected override DbBatch CreateDbBatch()
     {
         var batch = dataSource.CreateBatch();
-        return new ProfileDbDataSourceBatch(listener, batch, wrapReader);
+        return new ProfileDbBatch(listener, null, batch, wrapReader);
     }
 }

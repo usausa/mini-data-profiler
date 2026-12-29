@@ -4,11 +4,9 @@ using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 
-internal sealed class ProfileDbBatch : DbBatch
+public sealed class ProfileDbBatch : DbBatch
 {
     private readonly IProfileListener listener;
-
-    private readonly DbBatch batch;
 
     private readonly bool wrapReader;
 
@@ -17,12 +15,14 @@ internal sealed class ProfileDbBatch : DbBatch
     // ReSharper disable once ReplaceWithFieldKeyword
     private DbTransaction? tx;
 
-    protected override DbBatchCommandCollection DbBatchCommands => batch.BatchCommands;
+    public DbBatch InnerBatch { get; }
+
+    protected override DbBatchCommandCollection DbBatchCommands => InnerBatch.BatchCommands;
 
     public override int Timeout
     {
-        get => batch.Timeout;
-        set => batch.Timeout = value;
+        get => InnerBatch.Timeout;
+        set => InnerBatch.Timeout = value;
     }
 
     protected override DbConnection? DbConnection
@@ -31,7 +31,7 @@ internal sealed class ProfileDbBatch : DbBatch
         set
         {
             con = value;
-            batch.Connection = value is ProfileDbConnection wrapped ? wrapped.InnerConnection : value;
+            InnerBatch.Connection = value is ProfileDbConnection wrapped ? wrapped.InnerConnection : value;
         }
     }
 
@@ -41,28 +41,31 @@ internal sealed class ProfileDbBatch : DbBatch
         set
         {
             tx = value;
-            batch.Transaction = value is ProfileDbTransaction wrapped ? wrapped.InnerTransaction : value;
+            InnerBatch.Transaction = value is ProfileDbTransaction wrapped ? wrapped.InnerTransaction : value;
         }
     }
 
-    public ProfileDbBatch(IProfileListener listener, ProfileDbConnection con, DbBatch batch, bool wrapReader)
+    internal ProfileDbBatch(IProfileListener listener, ProfileDbConnection? con, DbBatch batch, bool wrapReader)
     {
         this.listener = listener;
         this.con = con;
-        this.batch = batch;
+        InnerBatch = batch;
         this.wrapReader = wrapReader;
 
-        batch.Connection = con.InnerConnection;
+        if (con is not null)
+        {
+            batch.Connection = con.InnerConnection;
+        }
     }
 
     public override void Dispose()
     {
-        batch.Dispose();
+        InnerBatch.Dispose();
         base.Dispose();
     }
 
 #pragma warning disable CA2215
-    public override ValueTask DisposeAsync() => batch.DisposeAsync();
+    public override ValueTask DisposeAsync() => InnerBatch.DisposeAsync();
 #pragma warning restore CA2215
 
     // Execute
@@ -74,7 +77,7 @@ internal sealed class ProfileDbBatch : DbBatch
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = batch.ExecuteNonQuery();
+            var result = InnerBatch.ExecuteNonQuery();
             var executedContext = new BatchProfilerExecutedContext<int>(EventType.BatchExecuteNonQuery, this, result, Stopwatch.GetElapsedTime(start));
             listener.BatchNonQueryExecuted(in executedContext, state);
             return result;
@@ -99,7 +102,7 @@ internal sealed class ProfileDbBatch : DbBatch
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            var result = await InnerBatch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             var executedContext = new BatchProfilerExecutedContext<int>(EventType.BatchExecuteNonQueryAsync, this, result, Stopwatch.GetElapsedTime(start));
             listener.BatchNonQueryExecuted(in executedContext, state);
             return result;
@@ -117,6 +120,56 @@ internal sealed class ProfileDbBatch : DbBatch
         }
     }
 
+    public override object? ExecuteScalar()
+    {
+        var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteScalar, this);
+        var state = listener.BatchScalarExecuting(in executingContext);
+        var start = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = InnerBatch.ExecuteScalar();
+            var executedContext = new BatchProfilerExecutedContext<object?>(EventType.BatchExecuteScalar, this, result, Stopwatch.GetElapsedTime(start));
+            listener.BatchScalarExecuted(in executedContext, state);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteScalar, this, ex, Stopwatch.GetElapsedTime(start));
+            listener.BatchFailed(in failedContext, state);
+            throw;
+        }
+        finally
+        {
+            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteScalar, this);
+            listener.BatchFinally(in finallyContext, state);
+        }
+    }
+
+    public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default)
+    {
+        var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteScalarAsync, this);
+        var state = listener.BatchScalarExecuting(in executingContext);
+        var start = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = await InnerBatch.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            var executedContext = new BatchProfilerExecutedContext<object?>(EventType.BatchExecuteScalarAsync, this, result, Stopwatch.GetElapsedTime(start));
+            listener.BatchScalarExecuted(in executedContext, state);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            var failedContext = new BatchProfilerFailedContext(EventType.BatchExecuteScalarAsync, this, ex, Stopwatch.GetElapsedTime(start));
+            listener.BatchFailed(in failedContext, state);
+            throw;
+        }
+        finally
+        {
+            var finallyContext = new BatchProfilerFinallyContext(EventType.BatchExecuteScalarAsync, this);
+            listener.BatchFinally(in finallyContext, state);
+        }
+    }
+
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
     {
         var executingContext = new BatchProfilerExecutingContext(EventType.BatchExecuteReader, this);
@@ -125,7 +178,7 @@ internal sealed class ProfileDbBatch : DbBatch
         var hasReader = false;
         try
         {
-            var reader = batch.ExecuteReader(behavior);
+            var reader = InnerBatch.ExecuteReader(behavior);
             var executedContext = new BatchProfilerExecutedContext<DbDataReader>(EventType.BatchExecuteReader, this, reader, Stopwatch.GetElapsedTime(start));
             listener.BatchReaderExecuted(in executedContext, state);
             var result = Wrap(reader, EventType.BatchExecuteReader, start, state);
@@ -153,7 +206,7 @@ internal sealed class ProfileDbBatch : DbBatch
         var hasReader = false;
         try
         {
-            var reader = await batch.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
+            var reader = await InnerBatch.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
             var executedContext = new BatchProfilerExecutedContext<DbDataReader>(EventType.BatchExecuteReaderAsync, this, reader, Stopwatch.GetElapsedTime(start));
             listener.BatchReaderExecuted(in executedContext, state);
             var result = Wrap(reader, EventType.BatchExecuteReaderAsync, start, state);
@@ -178,15 +231,11 @@ internal sealed class ProfileDbBatch : DbBatch
 
     // Operation
 
-    public override void Cancel() => batch.Cancel();
+    public override void Cancel() => InnerBatch.Cancel();
 
-    public override void Prepare() => batch.Prepare();
+    public override void Prepare() => InnerBatch.Prepare();
 
-    public override Task PrepareAsync(CancellationToken cancellationToken = default) => batch.PrepareAsync(cancellationToken);
+    public override Task PrepareAsync(CancellationToken cancellationToken = default) => InnerBatch.PrepareAsync(cancellationToken);
 
-    public override object? ExecuteScalar() => batch.ExecuteScalar();
-
-    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default) => batch.ExecuteScalarAsync(cancellationToken);
-
-    protected override DbBatchCommand CreateDbBatchCommand() => batch.CreateBatchCommand();
+    protected override DbBatchCommand CreateDbBatchCommand() => InnerBatch.CreateBatchCommand();
 }

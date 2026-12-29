@@ -3,7 +3,7 @@ namespace MiniDataProfiler.Mocks;
 using System.Data;
 using System.Data.Common;
 
-internal sealed class FakeDbBatch : DbBatch
+public class FakeDbBatch : DbBatch
 {
     private readonly bool fail;
 
@@ -13,11 +13,17 @@ internal sealed class FakeDbBatch : DbBatch
 
     public override int Timeout { get; set; }
 
+    public int Rows { get; set; }
+
     protected override DbConnection? DbConnection { get; set; }
 
     protected override DbTransaction? DbTransaction { get; set; }
 
-    public FakeDbBatch(bool fail = false)
+    public FakeDbBatch()
+    {
+    }
+
+    public FakeDbBatch(bool fail)
     {
         this.fail = fail;
     }
@@ -42,6 +48,26 @@ internal sealed class FakeDbBatch : DbBatch
         return Task.FromResult(1);
     }
 
+    public override object ExecuteScalar()
+    {
+        if (fail)
+        {
+            throw new InvalidOperationException("FakeDbBatch forced failure");
+        }
+
+        return 1L;
+    }
+
+    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default)
+    {
+        if (fail)
+        {
+            throw new InvalidOperationException("FakeDbBatch forced failure");
+        }
+
+        return Task.FromResult<object?>(1L);
+    }
+
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
     {
         if (fail)
@@ -49,7 +75,7 @@ internal sealed class FakeDbBatch : DbBatch
             throw new InvalidOperationException("FakeDbBatch forced failure");
         }
 
-        return new FakeDbDataReader();
+        return new FakeDbDataReader(rows: Rows);
     }
 
     protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
@@ -59,7 +85,7 @@ internal sealed class FakeDbBatch : DbBatch
             throw new InvalidOperationException("FakeDbBatch forced failure");
         }
 
-        return Task.FromResult<DbDataReader>(new FakeDbDataReader());
+        return Task.FromResult<DbDataReader>(new FakeDbDataReader(rows: Rows));
     }
 
     public override void Cancel()
@@ -71,10 +97,6 @@ internal sealed class FakeDbBatch : DbBatch
     }
 
     public override Task PrepareAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public override object? ExecuteScalar() => null;
-
-    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken = default) => Task.FromResult<object?>(null);
 
     protected override DbBatchCommand CreateDbBatchCommand() => new FakeDbBatchCommand();
 }

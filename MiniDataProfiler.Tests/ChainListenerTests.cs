@@ -80,4 +80,42 @@ public sealed class ChainListenerTests
         Assert.Contains(nameof(IProfileListener.ScalarExecuted), recorder.Events);
         Assert.Contains(nameof(IProfileListener.CommandFinally), recorder.Events);
     }
+
+    [Fact]
+    public void ChainListenerKeepsListenersWhenSourceArrayChanges()
+    {
+        // Arrange
+        var first = new RecordingListener();
+        var second = new RecordingListener();
+        IProfileListener[] listeners = [first];
+        var chain = new ChainListener(listeners);
+        listeners[0] = second;
+        using var inner = new FakeInnerBatchDbConnection();
+        using var con = new ProfileDbConnection(chain, inner);
+
+        // Act
+        using var batch = con.CreateBatch();
+        batch.ExecuteNonQuery();
+
+        // Assert
+        Assert.Equal([nameof(IProfileListener.BatchNonQueryExecuting), nameof(IProfileListener.BatchNonQueryExecuted), nameof(IProfileListener.BatchFinally)], first.Events);
+        Assert.Empty(second.Events);
+    }
+
+    [Fact]
+    public void ChainListenerOneThrowsOtherReceivesBatchScalarEvents()
+    {
+        // Arrange
+        var recorder = new RecordingListener();
+        using var inner = new FakeInnerBatchDbConnection();
+        using var con = new ProfileDbConnection(new ChainListener(new ThrowingListener(), recorder), inner);
+
+        // Act
+        using var batch = con.CreateBatch();
+        var result = batch.ExecuteScalar();
+
+        // Assert
+        Assert.Equal(1L, result);
+        Assert.Equal([nameof(IProfileListener.BatchScalarExecuting), nameof(IProfileListener.BatchScalarExecuted), nameof(IProfileListener.BatchFinally)], recorder.Events);
+    }
 }

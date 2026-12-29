@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGenerator
 {
@@ -117,8 +118,10 @@ internal abstract class ProfileDbDataReader : DbDataReader, IDbColumnSchemaGener
 
     public override string GetDataTypeName(int ordinal) => reader.GetDataTypeName(ordinal);
 
+    [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)]
     public override Type GetFieldType(int ordinal) => reader.GetFieldType(ordinal);
 
+    [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)]
     public override Type GetProviderSpecificFieldType(int ordinal) => reader.GetProviderSpecificFieldType(ordinal);
 
     public override DataTable? GetSchemaTable() => reader.GetSchemaTable();
